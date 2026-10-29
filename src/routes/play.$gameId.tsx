@@ -182,7 +182,7 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
       </Shell>
     );
 
-  const cur = STEPS[step];
+  const cur = STEPS[step]!;
   const next = () => setStep((s) => Math.min(s + 1, STEPS.length - 1));
   const back = () => setStep((s) => Math.max(s - 1, 0));
   const answeredCount = answers.filter((a) => a !== null).length;
@@ -317,7 +317,7 @@ const BUCKETS: { id: Bucket; title: string; sub: string; tone: string }[] = [
 function Results({ me, other, mine, theirs }: { me: string; other: string; mine: number[]; theirs: number[] }) {
   const [open, setOpen] = useState(false);
   const items = useMemo(() => compare(mine, theirs), [mine, theirs]);
-  const end = ending(mine[29], theirs[29]);
+  const end = ending(mine[29]!, theirs[29]!);
 
   if (!open)
     return (

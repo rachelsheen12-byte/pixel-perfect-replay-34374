@@ -115,7 +115,7 @@ export type Comparison = {
 
 export function classify(question: Question, a: number, b: number): Bucket {
   const v = question.values ?? question.options.map((_, i) => i);
-  const d = Math.abs(v[a] - v[b]);
+  const d = Math.abs((v[a] ?? a) - (v[b] ?? b));
   // Deal-breaker answer by one side while the other doesn't share it
   const dealIdx = question.options.indexOf("דיל-ברייקר");
   if (dealIdx >= 0 && a !== b && (a === dealIdx || b === dealIdx)) return "skip";
@@ -129,9 +129,9 @@ export function classify(question: Question, a: number, b: number): Bucket {
 export function compare(a: number[], b: number[]): Comparison[] {
   return QUESTIONS.map((question, i) => ({
     question,
-    a: a[i],
-    b: b[i],
-    bucket: classify(question, a[i], b[i]),
+    a: a[i]!,
+    b: b[i]!,
+    bucket: classify(question, a[i]!, b[i]!),
   }));
 }
 
