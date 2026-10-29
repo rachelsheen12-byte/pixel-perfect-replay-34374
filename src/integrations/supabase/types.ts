@@ -14,7 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      games: {
+        Row: {
+          answers_a: Json | null
+          answers_b: Json | null
+          created_at: string
+          done_a_at: string | null
+          done_b_at: string | null
+          id: string
+          name_a: string
+          name_b: string
+          token_a: string
+          token_b: string
+        }
+        Insert: {
+          answers_a?: Json | null
+          answers_b?: Json | null
+          created_at?: string
+          done_a_at?: string | null
+          done_b_at?: string | null
+          id: string
+          name_a: string
+          name_b: string
+          token_a: string
+          token_b: string
+        }
+        Update: {
+          answers_a?: Json | null
+          answers_b?: Json | null
+          created_at?: string
+          done_a_at?: string | null
+          done_b_at?: string | null
+          id?: string
+          name_a?: string
+          name_b?: string
+          token_a?: string
+          token_b?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
