@@ -206,7 +206,7 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
   );
 
   if (cur.type === "intro") {
-    const r = ROUNDS[cur.r];
+    const r = ROUNDS[cur.r]!;
     return (
       <Shell>
         {header}
@@ -227,7 +227,7 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
       <Shell>
         {header}
         <div key={step} className="animate-rise flex flex-1 flex-col justify-center space-y-10 text-center">
-          <p className="font-display text-3xl leading-snug">{ROUNDS[cur.r].outro}</p>
+          <p className="font-display text-3xl leading-snug">{ROUNDS[cur.r]!.outro}</p>
           <GoldButton onClick={next}>לסבב הבא</GoldButton>
         </div>
       </Shell>
@@ -235,7 +235,7 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
   }
 
   if (cur.type === "q") {
-    const q = QUESTIONS[cur.i];
+    const q = QUESTIONS[cur.i]!;
     const round = ROUNDS.find((r) => r.questions.includes(q))!;
     return (
       <Shell>
