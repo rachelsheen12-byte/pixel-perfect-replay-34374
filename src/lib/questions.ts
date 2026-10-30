@@ -6,6 +6,8 @@ export type Question = {
   /** numeric position per option for distance; defaults to index */
   values?: number[];
   critical?: boolean;
+  /** options are categories, not a scale: any different answer is a "talk" topic */
+  nominal?: boolean;
 };
 
 export type Round = {
@@ -99,6 +101,22 @@ export const ROUNDS: Round[] = [
       q(30, "ועכשיו, אחרי השאלות האלה – האם אני רוצה להיפגש?", "האם רוצים להיפגש", ["כן", "כן, אבל יש משהו שאני רוצה לברר קודם", "עדיין לא בטוח/ה", "לא"], { critical: true }),
     ],
   },
+  {
+    number: 6,
+    title: "השאלות שלא תמיד שואלים לפני הדייט",
+    intro:
+      "רגע לפני שאני חושפת הכול, עוד כמה שאלות שאנשים בדרך כלל שומרים לדייט השלישי. או לריב הראשון. אין פה תשובות נכונות, רק תשובות כנות.",
+    questions: [
+      q(31, "עד כמה חשוב לך שהאדם שתצא/י איתו יחזיק בהשקפה פוליטית דומה לשלך?", "השקפה פוליטית", ["קריטי", "חשוב, אבל אפשר לחיות עם פערים", "לא ממש חשוב", "בכלל לא משנה"], { critical: true }),
+      q(32, "איזה מקום היית רוצה שלדת או למסורת יהיה במערכת היחסים שלך?", "דת ומסורת", ["מקום מרכזי מאוד", "חשוב לי לשמור על מסורת מסוימת", "מעט מאוד", "בכלל לא"], { critical: true }),
+      q(33, "מה דעתך על הימורים במסגרת זוגיות?", "הימורים", ["מבחינתי זה קו אדום", "מקובל רק לעיתים רחוקות ובסכומים קטנים", "אין לי בעיה כל עוד יש גבולות ברורים", "לא מפריע לי"], { critical: true }),
+      q(34, "עד כמה התאמה מינית חשובה לך במערכת יחסים?", "התאמה מינית", ["קריטית", "חשובה מאוד", "חשובה אבל לא מרכזית", "משנית"], { critical: true }),
+      q(35, "עד כמה חשוב לך שהאדם שתצא/י איתו ישמור על אורח חיים פעיל או יעשה ספורט?", "אורח חיים פעיל", ["חשוב מאוד", "רצוי אבל לא חובה", "לא ממש משנה לי", "בכלל לא חשוב"]),
+      q(36, "כשמשהו מפריע לך במערכת יחסים, מה בדרך כלל מתאים לך יותר?", "כשמשהו מפריע", ["לדבר על זה מיד", "לקחת קצת זמן ואז לדבר", "לחכות שהצד השני יפתח את הנושא", "להימנע מעימות ככל האפשר"]),
+      q(37, "כשיש מחלוקת משמעותית בזוגיות, איך היית רוצה לפתור אותה?", "פתרון מחלוקות", ["לדבר עד שמגיעים לפתרון", "לקחת הפסקה ולחזור לשיחה רגועים יותר", "שכל צד יתפשר קצת", "לקבל את העובדה שלא חייבים להסכים על הכול"], { nominal: true }),
+      q(38, "מה מבחינתך הגבול שאסור לחצות בזמן ריב?", "הגבול בזמן ריב", ["צעקות", "קללות או השפלות", "התעלמות ממושכת", "לערב אנשים אחרים"], { nominal: true }),
+    ],
+  },
 ];
 
 export const QUESTIONS: Question[] = ROUNDS.flatMap((r) => r.questions);
@@ -114,6 +132,7 @@ export type Comparison = {
 };
 
 export function classify(question: Question, a: number, b: number): Bucket {
+  if (question.nominal) return a === b ? "common" : "talk";
   const v = question.values ?? question.options.map((_, i) => i);
   const d = Math.abs((v[a] ?? a) - (v[b] ?? b));
   // Deal-breaker answer by one side while the other doesn't share it
@@ -127,12 +146,27 @@ export function classify(question: Question, a: number, b: number): Bucket {
 }
 
 export function compare(a: number[], b: number[]): Comparison[] {
-  return QUESTIONS.map((question, i) => ({
-    question,
-    a: a[i]!,
-    b: b[i]!,
-    bucket: classify(question, a[i]!, b[i]!),
-  }));
+  // Games started before a round was added only compare questions both players answered.
+  return QUESTIONS.flatMap((question, i) =>
+    a[i] == null || b[i] == null
+      ? []
+      : [{ question, a: a[i]!, b: b[i]!, bucket: classify(question, a[i]!, b[i]!) }],
+  );
+}
+
+/** Per-round tally: similar answers vs significant gaps (no answer is "right"). */
+export function roundSummary(items: Comparison[], roundNumber: number) {
+  const round = ROUNDS.find((r) => r.number === roundNumber)!;
+  const list = items.filter((x) => round.questions.includes(x.question));
+  const isGap = (x: Comparison) => {
+    if (x.bucket === "skip") return true;
+    if (x.question.nominal) return false;
+    const v = x.question.values ?? x.question.options.map((_, i) => i);
+    return Math.abs(v[x.a]! - v[x.b]!) >= 2;
+  };
+  const similar = list.filter((x) => x.bucket === "common").length;
+  const gaps = list.filter(isGap).length;
+  return { total: list.length, similar, gaps, close: list.length - similar - gaps };
 }
 
 export type Ending = "both" | "clarify" | "no";

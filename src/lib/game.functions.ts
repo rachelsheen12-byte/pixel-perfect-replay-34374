@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-const TOTAL = 30;
+/** 38 today; 30 is still accepted from players who started before round 6 was added. */
+const LENGTHS = [30, 38];
 
 function rid(len: number) {
   const chars = "abcdefghijkmnpqrstuvwxyz23456789";
@@ -56,7 +57,7 @@ export const getGameState = createServerFn({ method: "POST" })
 
 export const submitAnswers = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    access.extend({ answers: z.array(z.number().int().min(0).max(3)).length(TOTAL) }).parse(d),
+    access.extend({ answers: z.array(z.number().int().min(0).max(3)).refine((a) => LENGTHS.includes(a.length)) }).parse(d),
   )
   .handler(async ({ data }) => {
     const { g, role, supabaseAdmin } = await load(data.gameId, data.token);

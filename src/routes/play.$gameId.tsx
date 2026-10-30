@@ -6,7 +6,7 @@ import { ChevronRight, Copy, Share2 } from "lucide-react";
 import { z } from "zod";
 import { AlexisSays, Brand, GhostButton, GoldButton, Shell, VideoSlot } from "@/components/alexis";
 import { getGameState, submitAnswers } from "@/lib/game.functions";
-import { QUESTIONS, ROUNDS, TOTAL, compare, ending, type Bucket } from "@/lib/questions";
+import { QUESTIONS, ROUNDS, TOTAL, compare, ending, roundSummary, type Bucket } from "@/lib/questions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/play/$gameId")({
@@ -15,9 +15,9 @@ export const Route = createFileRoute("/play/$gameId")({
   head: () => ({
     meta: [
       { title: "המשחק שלכם – אלקסיס" },
-      { name: "description", content: "ענו על 30 השאלות של אלקסיס וגלו איפה אתם חושבים אותו דבר." },
+      { name: "description", content: "ענו על 38 השאלות של אלקסיס וגלו איפה אתם חושבים אותו דבר." },
       { property: "og:title", content: "הוזמנת לשחק: שווה לנו להיפגש?" },
-      { property: "og:description", content: "30 שאלות לפני דייט ראשון. כל אחד עונה לבד ובלי להציץ." },
+      { property: "og:description", content: "38 שאלות לפני דייט ראשון. כל אחד עונה לבד ובלי להציץ." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },
@@ -174,7 +174,7 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
           </p>
           <VideoSlot kind="intro" />
           <AlexisSays>
-            ברוכים הבאים למשחק שלי. עוד לא נפגשתם וכבר אני נכנסת לכם לעניינים. בשלושים השאלות הבאות נגלה אם יש פה
+            ברוכים הבאים למשחק שלי. עוד לא נפגשתם וכבר אני נכנסת לכם לעניינים. בשלושים ושמונה השאלות הבאות נגלה אם יש פה
             משהו ששווה פגישה. כל אחד עונה לבד ובלי להציץ. יאללה מתחילים.
           </AlexisSays>
           <GoldButton onClick={() => setPre(null)}>מתחילים</GoldButton>
@@ -212,7 +212,7 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
         {header}
         <div key={step} className="animate-rise flex flex-1 flex-col justify-center space-y-8">
           <div className="text-center">
-            <div className="text-sm tracking-[0.3em] text-gold">סבב {r.number} מתוך 5</div>
+            <div className="text-sm tracking-[0.3em] text-gold">סבב {r.number} מתוך {ROUNDS.length}</div>
             <h2 className="mt-3 font-display text-4xl font-bold">{r.title}</h2>
           </div>
           <AlexisSays>{r.intro}</AlexisSays>
@@ -318,6 +318,7 @@ function Results({ me, other, mine, theirs }: { me: string; other: string; mine:
   const [open, setOpen] = useState(false);
   const items = useMemo(() => compare(mine, theirs), [mine, theirs]);
   const end = ending(mine[29]!, theirs[29]!);
+  const hidden = roundSummary(items, 6);
 
   if (!open)
     return (
@@ -372,6 +373,28 @@ function Results({ me, other, mine, theirs }: { me: string; other: string; mine:
           );
         })}
       </div>
+
+      {hidden.total > 0 && (
+        <section className="animate-rise mt-10 space-y-4">
+          <div className="border-r-4 border-gold/50 pr-3 text-gold">
+            <h2 className="font-display text-2xl font-bold">הנושאים שלא תמיד מדברים עליהם</h2>
+            <p className="text-sm text-muted-foreground">אין פה תשובות נכונות – רק כמה אתם קרובים.</p>
+          </div>
+          <div className="grid grid-cols-2 gap-3 text-center">
+            <div className="glass rounded-xl p-4">
+              <div className="font-display text-4xl text-sage">{hidden.similar}</div>
+              <div className="mt-1 text-sm">תשובות דומות</div>
+            </div>
+            <div className="glass rounded-xl p-4">
+              <div className="font-display text-4xl text-gold">{hidden.gaps}</div>
+              <div className="mt-1 text-sm">פערים משמעותיים</div>
+            </div>
+          </div>
+          <p className="text-center text-sm text-muted-foreground">
+            מתוך {hidden.total} שאלות{hidden.close > 0 && ` · ${hidden.close} עם הבדלים קטנים`}
+          </p>
+        </section>
+      )}
 
       <div className="glass my-10 rounded-2xl p-6 text-center font-display text-2xl leading-snug">
         {end === "both" && <>שניכם רוצים להיפגש.<br />עכשיו לפחות אתם מגיעים לדייט עם קצת פחות ניחושים.</>}
