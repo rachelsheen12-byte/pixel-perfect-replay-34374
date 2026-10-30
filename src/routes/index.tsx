@@ -8,7 +8,7 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "אלקסיס – שווה לנו להיפגש?" },
-      { name: "description", content: "30 שאלות, 5 סבבים, 2 אנשים. בדקו תיאום ציפיות לפני הדייט הראשון." },
+      { name: "description", content: "38 שאלות, 6 סבבים, 2 אנשים. בדקו תיאום ציפיות לפני הדייט הראשון." },
       { property: "og:title", content: "אלקסיס – שווה לנו להיפגש?" },
       { property: "og:description", content: "עוד לא נפגשתם? בואו נגלה אם אתם מחפשים את אותו הדבר." },
       { property: "og:type", content: "website" },
@@ -55,7 +55,7 @@ function Index() {
             לפני שאתם משקיעים ערב שלם בדייט, בואו נגלה אם אתם בכלל מחפשים את אותו הדבר.
           </p>
           <div className="grid grid-cols-3 gap-2 font-display">
-            {[["30", "שאלות"], ["5", "סבבים"], ["2", "אנשים"]].map(([n, l]) => (
+            {[["38", "שאלות"], ["6", "סבבים"], ["2", "אנשים"]].map(([n, l]) => (
               <div key={l} className="glass rounded-xl py-4">
                 <div className="text-3xl text-gold">{n}</div>
                 <div className="text-sm text-muted-foreground">{l}</div>

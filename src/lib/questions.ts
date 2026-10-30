@@ -6,6 +6,8 @@ export type Question = {
   /** numeric position per option for distance; defaults to index */
   values?: number[];
   critical?: boolean;
+  /** options are categories, not a scale: any different answer is a "talk" topic */
+  nominal?: boolean;
 };
 
 export type Round = {
