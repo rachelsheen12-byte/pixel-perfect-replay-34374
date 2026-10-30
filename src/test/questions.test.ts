@@ -27,3 +27,10 @@ describe("alexis rules", () => {
   it("one wants to clarify", () => expect(ending(0, 1)).toBe("clarify"));
   it("one says no", () => expect(ending(0, 3)).toBe("no"));
 });
+
+import { musicShouldPlay } from "@/lib/music";
+describe("background music", () => {
+  it("plays after the first tap", () => expect(musicShouldPlay({ started: true, muted: false, videosPlaying: 0 })).toBe(true));
+  it("stops while a video plays", () => expect(musicShouldPlay({ started: true, muted: false, videosPlaying: 1 })).toBe(false));
+  it("stays off when muted", () => expect(musicShouldPlay({ started: true, muted: true, videosPlaying: 0 })).toBe(false));
+});

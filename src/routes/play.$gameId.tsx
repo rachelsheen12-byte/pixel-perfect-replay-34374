@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Copy, Share2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Bell, ChevronRight, Copy, Share2 } from "lucide-react";
 import { z } from "zod";
 import { AlexisSays, Brand, GhostButton, GoldButton, Shell, VideoSlot } from "@/components/alexis";
 import { getGameState, submitAnswers } from "@/lib/game.functions";
@@ -48,8 +48,10 @@ function Play() {
     queryKey: ["game", gameId, token],
     queryFn: () => fetchState({ data: { gameId, token } }),
     refetchInterval: (q) => (q.state.data?.myDone && !q.state.data?.results ? 5000 : false),
+    refetchIntervalInBackground: true,
     retry: false,
   });
+  const otherDoneNotice = useOtherDoneNotice(gameId, query.data);
 
   if (query.isLoading)
     return (
@@ -67,6 +69,20 @@ function Play() {
     );
 
   const s = query.data;
+  if (s.results && otherDoneNotice.show)
+    return (
+      <Shell className="justify-center text-center">
+        <Brand />
+        <div className="animate-rise space-y-6">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-gold/50">
+            <Bell className="h-7 w-7 text-gold" />
+          </div>
+          <h1 className="font-display text-4xl">הצד השני סיים לענות</h1>
+          <p className="text-xl">{s.otherName} סיים/ה, והתוצאות מחכות לכם.</p>
+          <GoldButton onClick={otherDoneNotice.dismiss}>לצפייה בתוצאות</GoldButton>
+        </div>
+      </Shell>
+    );
   if (s.results) return <Results me={s.myName} other={s.otherName} mine={s.results.mine} theirs={s.results.theirs} />;
   if (s.myDone)
     return (
@@ -78,11 +94,77 @@ function Play() {
           <p className="text-muted-foreground">אלקסיס לא מגלה שום דבר עד ששניכם מסיימים.</p>
           <div className="mx-auto h-2 w-2 rounded-full bg-gold animate-breathe" />
           {s.inviteToken && <InviteButtons gameId={gameId} token={s.inviteToken} name={s.otherName} />}
+          {s.role === "a" && <NotifyMe name={s.otherName} />}
         </div>
       </Shell>
     );
 
   return <Questionnaire gameId={gameId} token={token} state={s} onDone={() => query.refetch()} />;
+}
+
+type GameState = Awaited<ReturnType<typeof getGameState>>;
+
+/**
+ * Tells the game's creator when the invited player finishes: an in-app screen with a button to the
+ * results (shown once per game), plus a phone/browser notification if they allowed it.
+ */
+function useOtherDoneNotice(gameId: string, s: GameState | undefined) {
+  const key = `alexis:${gameId}:results-seen`;
+  const [seen, setSeen] = useState(true);
+  const wasWaiting = useRef(false);
+
+  useEffect(() => {
+    try {
+      setSeen(localStorage.getItem(key) === "1");
+    } catch {}
+  }, [key]);
+
+  useEffect(() => {
+    if (s?.role !== "a") return;
+    if (!s.results) {
+      if (s.myDone) wasWaiting.current = true;
+      return;
+    }
+    if (!wasWaiting.current) return;
+    wasWaiting.current = false;
+    if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+      try {
+        const n = new Notification("הצד השני סיים לענות", { body: "לחצו לצפייה בתוצאות", tag: `alexis-${gameId}` });
+        n.onclick = () => {
+          window.focus();
+          n.close();
+        };
+      } catch {}
+    }
+  }, [s, gameId]);
+
+  return {
+    show: s?.role === "a" && !seen,
+    dismiss: () => {
+      try {
+        localStorage.setItem(key, "1");
+      } catch {}
+      setSeen(true);
+    },
+  };
+}
+
+function NotifyMe({ name }: { name: string }) {
+  const [perm, setPerm] = useState<NotificationPermission | "unsupported">("unsupported");
+  useEffect(() => {
+    if (typeof Notification !== "undefined") setPerm(Notification.permission);
+  }, []);
+  if (perm === "unsupported" || perm === "denied") return null;
+  if (perm === "granted")
+    return <p className="text-sm text-muted-foreground">נשלח לך התראה כש{name} מסיים/ת לענות.</p>;
+  return (
+    <button
+      onClick={async () => setPerm(await Notification.requestPermission())}
+      className="mx-auto flex items-center gap-2 text-gold underline underline-offset-4"
+    >
+      <Bell className="h-4 w-4" /> קבלת התראה כש{name} מסיים/ת
+    </button>
+  );
 }
 
 function inviteUrl(gameId: string, token: string) {
@@ -115,8 +197,6 @@ function InviteButtons({ gameId, token, name }: { gameId: string; token: string;
     </div>
   );
 }
-
-type GameState = Awaited<ReturnType<typeof getGameState>>;
 
 function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token: string; state: GameState; onDone: () => void }) {
   const key = `alexis:${gameId}:${state.role}`;
