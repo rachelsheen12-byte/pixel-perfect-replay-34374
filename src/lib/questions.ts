@@ -132,6 +132,7 @@ export type Comparison = {
 };
 
 export function classify(question: Question, a: number, b: number): Bucket {
+  if (question.nominal) return a === b ? "common" : "talk";
   const v = question.values ?? question.options.map((_, i) => i);
   const d = Math.abs((v[a] ?? a) - (v[b] ?? b));
   // Deal-breaker answer by one side while the other doesn't share it
@@ -145,12 +146,27 @@ export function classify(question: Question, a: number, b: number): Bucket {
 }
 
 export function compare(a: number[], b: number[]): Comparison[] {
-  return QUESTIONS.map((question, i) => ({
-    question,
-    a: a[i]!,
-    b: b[i]!,
-    bucket: classify(question, a[i]!, b[i]!),
-  }));
+  // Games started before a round was added only compare questions both players answered.
+  return QUESTIONS.flatMap((question, i) =>
+    a[i] == null || b[i] == null
+      ? []
+      : [{ question, a: a[i]!, b: b[i]!, bucket: classify(question, a[i]!, b[i]!) }],
+  );
+}
+
+/** Per-round tally: similar answers vs significant gaps (no answer is "right"). */
+export function roundSummary(items: Comparison[], roundNumber: number) {
+  const round = ROUNDS.find((r) => r.number === roundNumber)!;
+  const list = items.filter((x) => round.questions.includes(x.question));
+  const isGap = (x: Comparison) => {
+    if (x.bucket === "skip") return true;
+    if (x.question.nominal) return false;
+    const v = x.question.values ?? x.question.options.map((_, i) => i);
+    return Math.abs(v[x.a]! - v[x.b]!) >= 2;
+  };
+  const similar = list.filter((x) => x.bucket === "common").length;
+  const gaps = list.filter(isGap).length;
+  return { total: list.length, similar, gaps, close: list.length - similar - gaps };
 }
 
 export type Ending = "both" | "clarify" | "no";
