@@ -99,7 +99,11 @@ function Play() {
       </Shell>
     );
 
-  return <Questionnaire gameId={gameId} token={token} state={s} onDone={() => query.refetch()} />;
+  return <Questionnaire gameId={gameId} token={token} state={s} onDone={() => {
+        // Finishing second means the results open right away, with no "other side finished" alert.
+        if (s.otherDone) otherDoneNotice.dismiss();
+        query.refetch();
+      }} />;
 }
 
 type GameState = Awaited<ReturnType<typeof getGameState>>;
