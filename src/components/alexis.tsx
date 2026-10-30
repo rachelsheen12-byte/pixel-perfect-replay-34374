@@ -1,6 +1,7 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Play } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useMusic } from "@/components/music";
 
 /** Set a video URL here once Alexis's clips are ready. */
 export const VIDEOS: Record<"intro" | "results" | "ending", string | null> = {
@@ -51,10 +52,19 @@ export function GhostButton({ className, ...p }: ButtonHTMLAttributes<HTMLButton
 
 export function VideoSlot({ kind }: { kind: keyof typeof VIDEOS }) {
   const src = VIDEOS[kind];
+  const { videoStarted, videoStopped } = useMusic();
+  const playing = useRef(false);
+  const start = () => {
+    if (!playing.current) (playing.current = true), videoStarted();
+  };
+  const stop = () => {
+    if (playing.current) (playing.current = false), videoStopped();
+  };
+  useEffect(() => stop, []);
   return (
     <div className="glass relative aspect-[9/12] w-full overflow-hidden rounded-2xl">
       {src ? (
-        <video src={src} controls playsInline className="h-full w-full object-cover" />
+        <video src={src} controls playsInline onPlay={start} onPause={stop} onEnded={stop} className="h-full w-full object-cover" />
       ) : (
         <div className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground">
           <div className="flex h-16 w-16 items-center justify-center rounded-full border border-gold/50">
