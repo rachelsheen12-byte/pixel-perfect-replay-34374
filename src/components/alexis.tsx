@@ -1,15 +1,5 @@
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { Play } from "lucide-react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { useMusic } from "@/components/music";
-import introVideo from "@/assets/videos/alexis_intro.mp4.asset.json";
-
-/** Set a video URL here once Alexis's clips are ready. */
-export const VIDEOS: Record<"intro" | "results" | "ending", string | null> = {
-  intro: introVideo.url,
-  results: null,
-  ending: null,
-};
 
 export function Shell({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -48,34 +38,6 @@ export function GhostButton({ className, ...p }: ButtonHTMLAttributes<HTMLButton
         className,
       )}
     />
-  );
-}
-
-export function VideoSlot({ kind }: { kind: keyof typeof VIDEOS }) {
-  const src = VIDEOS[kind];
-  const { videoStarted, videoStopped } = useMusic();
-  const playing = useRef(false);
-  const start = () => {
-    if (!playing.current) (playing.current = true), videoStarted();
-  };
-  const stop = () => {
-    if (playing.current) (playing.current = false), videoStopped();
-  };
-  useEffect(() => stop, []);
-  return (
-    <div className="glass relative aspect-[9/12] w-full overflow-hidden rounded-2xl">
-      {src ? (
-        <video src={src} controls playsInline onPlay={start} onPause={stop} onEnded={stop} className="h-full w-full object-cover" />
-      ) : (
-        <div className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full border border-gold/50">
-            <Play className="h-7 w-7 text-gold" />
-          </div>
-          <span className="font-display text-lg text-gold">אלקסיס</span>
-          <span className="text-xs">כאן יופיע הסרטון</span>
-        </div>
-      )}
-    </div>
   );
 }
 

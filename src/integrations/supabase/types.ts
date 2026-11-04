@@ -24,6 +24,8 @@ export type Database = {
           id: string
           name_a: string
           name_b: string
+          summary_a: Json | null
+          summary_b: Json | null
           token_a: string
           token_b: string
         }
@@ -36,6 +38,8 @@ export type Database = {
           id: string
           name_a: string
           name_b: string
+          summary_a?: Json | null
+          summary_b?: Json | null
           token_a: string
           token_b: string
         }
@@ -48,6 +52,8 @@ export type Database = {
           id?: string
           name_a?: string
           name_b?: string
+          summary_a?: Json | null
+          summary_b?: Json | null
           token_a?: string
           token_b?: string
         }

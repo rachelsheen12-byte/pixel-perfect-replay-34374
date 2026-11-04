@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { AlexisSays, Brand, GoldButton, Shell, VideoSlot } from "@/components/alexis";
+import { AlexisSays, Brand, GoldButton, Shell } from "@/components/alexis";
 import { createGame } from "@/lib/game.functions";
 
 export const Route = createFileRoute("/")({
@@ -74,7 +74,6 @@ function Index() {
       <Shell>
         <Brand />
         <div className="animate-rise space-y-6">
-          <VideoSlot kind="intro" />
           <AlexisSays>
             ברוכים הבאים למשחק שלי. עוד לא נפגשתם וכבר אני נכנסת לכם לעניינים. בעשרים וחמש השאלות הבאות נגלה אם יש פה
             משהו ששווה פגישה, או שכדאי לגלות את הפערים לפני שמזמינים שולחן. כל אחד עונה לבד ובלי להציץ. יאללה מתחילים.

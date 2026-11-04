@@ -2,10 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bell, ChevronRight, Copy, Share2 } from "lucide-react";
+import { Bell, ChevronRight, Copy, Share2, Sparkles } from "lucide-react";
 import { z } from "zod";
-import { AlexisSays, Brand, GhostButton, GoldButton, Shell, VideoSlot } from "@/components/alexis";
-import { getGameState, submitAnswers } from "@/lib/game.functions";
+import { AlexisSays, Brand, GhostButton, GoldButton, Shell } from "@/components/alexis";
+import { getGameState, getPersonalSummary, submitAnswers } from "@/lib/game.functions";
+import type { PersonalSummary } from "@/lib/summary";
 import {
   SKIPPED,
   answerText,
@@ -103,6 +104,8 @@ function Play() {
         theirs={s.results.theirs}
         myShare={s.results.myShare}
         set={getSet(s.version)}
+        gameId={gameId}
+        token={token}
       />
     );
   if (s.myDone)
@@ -281,7 +284,6 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
           <p className="text-center font-display text-2xl">
             {state.myName}, <span className="text-gold">{state.otherName}</span> הזמין/ה אותך לשחק
           </p>
-          <VideoSlot kind="intro" />
           <AlexisSays>
             ברוכים הבאים למשחק שלי. עוד לא נפגשתם וכבר אני נכנסת לכם לעניינים.{" "}
             {set.id === "legacy" ? "בשלושים ושמונה" : "בעשרים וחמש"} השאלות הבאות נגלה אם יש פה
@@ -475,6 +477,8 @@ function Results({
   theirs,
   myShare,
   set,
+  gameId,
+  token,
 }: {
   me: string;
   other: string;
@@ -482,6 +486,8 @@ function Results({
   theirs: Answer[];
   myShare: boolean;
   set: QuestionSet;
+  gameId: string;
+  token: string;
 }) {
   const [open, setOpen] = useState(false);
   const items = useMemo(() => compare(mine, theirs, set), [mine, theirs, set]);
@@ -496,7 +502,6 @@ function Results({
       <Shell>
         <Brand />
         <div className="animate-rise space-y-6">
-          <VideoSlot kind="results" />
           <AlexisSays>
             טוב, שניכם סיימתם ועכשיו מגיע החלק שבשבילו באתם. אני לא הולכת להחליט בשבילכם אם לצאת לדייט, אבל אני בהחלט
             הולכת להראות לכם איפה אתם חושבים אותו דבר ואיפה כדאי לעצור לשיחה לפני שקובעים.
@@ -591,6 +596,8 @@ function Results({
         </section>
       )}
 
+      <PersonalSummaryCard gameId={gameId} token={token} other={other} />
+
       {end && (
         <div className="glass my-10 rounded-2xl p-6 text-center font-display text-2xl leading-snug">
           {end === "both" && <>שניכם רוצים להיפגש.<br />עכשיו לפחות אתם מגיעים לדייט עם קצת פחות ניחושים.</>}
@@ -600,7 +607,6 @@ function Results({
       )}
 
       <div className="space-y-6 pb-10">
-        <VideoSlot kind="ending" />
         <AlexisSays>
           אז מה למדנו? אני לא יכולה להגיד לכם אם תתאהבו, כי אפילו אני עוד לא קיבלתי את הכוח הזה. אבל עכשיו אתם יודעים
           קצת יותר עם מי אתם עומדים להיפגש. ואם שניכם עדיין רוצים את הדייט – לכו להיפגש. את השאר כבר אי אפשר לעשות דרך
@@ -609,5 +615,57 @@ function Results({
         <a href="/" className="block text-center text-gold underline underline-offset-4">משחק חדש</a>
       </div>
     </Shell>
+  );
+}
+
+/** AI summary just for this player: match points and follow-up questions, from shared answers only. */
+function PersonalSummaryCard({ gameId, token, other }: { gameId: string; token: string; other: string }) {
+  const fetchSummary = useServerFn(getPersonalSummary);
+  const [summary, setSummary] = useState<PersonalSummary | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async (refresh = false) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await fetchSummary({ data: { gameId, token, refresh } });
+      if (r.summary) setSummary(r.summary);
+      setError(r.error);
+    } catch {
+      setError("לא הצלחנו לכתוב את הסיכום. נסו שוב.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="animate-rise mt-10 space-y-4">
+      <div className="border-r-4 border-gold/50 pr-3 text-gold">
+        <h2 className="font-display text-2xl font-bold">הסיכום האישי שלך</h2>
+        <p className="text-sm text-muted-foreground">רק את/ה רואה אותו. נכתב רק מהתשובות ששניכם הסכמתם לשתף.</p>
+      </div>
+      {summary ? (
+        <div className="glass space-y-5 rounded-2xl p-5">
+          <div>
+            <h3 className="mb-2 font-display text-xl text-sage">איפה אתם מתאימים</h3>
+            <ul className="list-disc space-y-1.5 pr-5 text-sm leading-relaxed">
+              {summary.matches.map((m, i) => <li key={i}>{m}</li>)}
+            </ul>
+          </div>
+          <div>
+            <h3 className="mb-2 font-display text-xl text-gold">שאלות לשיחה עם {other}</h3>
+            <ul className="list-disc space-y-1.5 pr-5 text-sm leading-relaxed">
+              {summary.questions.map((q, i) => <li key={i}>{q}</li>)}
+            </ul>
+          </div>
+          <GhostButton onClick={() => run(true)} disabled={busy}>{busy ? "כותבת…" : "לכתוב סיכום חדש"}</GhostButton>
+        </div>
+      ) : (
+        <GoldButton onClick={() => run()} disabled={busy} className="flex items-center justify-center gap-2">
+          <Sparkles className="h-5 w-5" />
+          {busy ? "אלקסיס כותבת לך סיכום…" : "לסיכום אישי מאלקסיס"}
+        </GoldButton>
+      )}
+      {error && <p className="text-center text-sm text-muted-foreground">{error}</p>}
+    </section>
   );
 }

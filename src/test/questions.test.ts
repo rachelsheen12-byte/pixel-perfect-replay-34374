@@ -73,3 +73,22 @@ describe("background music", () => {
   it("stops while a video plays", () => expect(musicShouldPlay({ started: true, muted: false, videosPlaying: 1 })).toBe(false));
   it("stays off when muted", () => expect(musicShouldPlay({ started: true, muted: true, videosPlaying: 0 })).toBe(false));
 });
+
+import { sharedItems } from "@/lib/summary";
+describe("personal AI summary input", () => {
+  const all = Array(25).fill(0);
+  it("leaves out health answers when one side did not share", () => {
+    const topics = sharedItems(CURRENT_SET, all, true, all, false).map((x) => x.question);
+    expect(topics).not.toContain(byId(24).text);
+    expect(topics).not.toContain(byId(25).text);
+  });
+  it("includes health answers when both shared", () => {
+    const topics = sharedItems(CURRENT_SET, all, true, all, true).map((x) => x.question);
+    expect(topics).toContain(byId(24).text);
+  });
+  it("leaves out skipped answers", () => {
+    const b = [...all];
+    b[8] = SKIPPED;
+    expect(sharedItems(CURRENT_SET, all, true, b, true).map((x) => x.question)).not.toContain(byId(9).text);
+  });
+});

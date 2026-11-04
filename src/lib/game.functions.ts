@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { NOT_SHARED, getSet, validAnswers, type Answer } from "@/lib/questions";
+import { sharedItems, type PersonalSummary } from "@/lib/summary";
 
 /** Old games keep a plain answer array (38-question set); new games store { v: 2, answers, shareHealth }. */
 type Stored = number[] | { v: 2; answers: Answer[]; shareHealth: boolean } | null;
@@ -80,6 +81,93 @@ export const getGameState = createServerFn({ method: "POST" })
           }
         : null,
     };
+  });
+
+const summaryShape = z.object({
+  matches: z.array(z.string()).max(8),
+  questions: z.array(z.string()).max(8),
+});
+
+/** Personal summary for the caller, built by AI only from answers both sides agreed to share. Saved per player. */
+export const getPersonalSummary = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => access.extend({ refresh: z.boolean().optional() }).parse(d))
+  .handler(async ({ data }): Promise<{ summary: PersonalSummary | null; error: string | null }> => {
+    const { g, role, supabaseAdmin } = await load(data.gameId, data.token);
+    if (!g.done_a_at || !g.done_b_at) return { summary: null, error: "הסיכום יהיה מוכן כששניכם תסיימו." };
+    const col = role === "a" ? "summary_a" : "summary_b";
+    const saved = summaryShape.safeParse(g[col]);
+    if (saved.success && !data.refresh) return { summary: saved.data, error: null };
+
+    const version = versionOf(g.answers_a, g.answers_b);
+    const mine = unpack(role === "a" ? g.answers_a : g.answers_b);
+    const theirs = unpack(role === "a" ? g.answers_b : g.answers_a);
+    const items = sharedItems(getSet(version), mine.answers, mine.shareHealth, theirs.answers, theirs.shareHealth);
+    if (items.length === 0) return { summary: null, error: "אין מספיק תשובות משותפות כדי לכתוב סיכום." };
+
+    const me = role === "a" ? g.name_a : g.name_b;
+    const other = role === "a" ? g.name_b : g.name_a;
+    const lines = items
+      .map((x) => `- ${x.topic} (${x.question}): ${me}: ${x.mine} | ${other}: ${x.theirs} [${x.bucket}]`)
+      .join("\n");
+
+    const { generateResponse, GatewayError } = await import("@lovable.dev/ai-gateway");
+    try {
+      const res = await generateResponse({
+        model: "openai/gpt-6-astra",
+        instructions:
+          "את אלקסיס, מנחה חמה ושנונה במשחק היכרות לפני דייט ראשון. כתבי בעברית פשוטה, בגוף שני, אל השחקן/ית. " +
+          "השתמשי רק בתשובות שקיבלת. אל תמציאי עובדות ואל תחליטי בשבילם אם להיפגש. " +
+          "התגים: common = חושבים דומה, talk = שווה לדבר, skip = פער חשוב, private = נושא אישי ששניהם בחרו לשתף (התייחסי בעדינות).",
+        input: [
+          {
+            role: "user",
+            content:
+              `כתבי סיכום אישי ל${me} על ההתאמה עם ${other}.\n` +
+              `matches: 3 עד 5 נקודות התאמה קצרות (משפט אחד כל אחת).\n` +
+              `questions: 3 עד 5 שאלות המשך פתוחות ש${me} יכול/ה לשאול את ${other} בשיחה או בדייט, בעיקר על פערים ונושאים לשיחה.\n\n` +
+              `התשובות:\n${lines}`,
+          },
+        ],
+        text: {
+          format: {
+            type: "json_schema",
+            name: "personal_summary",
+            strict: true,
+            schema: {
+              type: "object",
+              additionalProperties: false,
+              required: ["matches", "questions"],
+              properties: {
+                matches: { type: "array", items: { type: "string" } },
+                questions: { type: "array", items: { type: "string" } },
+              },
+            },
+          },
+        },
+      });
+      const text = res.output
+        .flatMap((o) => (o.type === "message" ? o.content : []))
+        .map((c) => (c.type === "output_text" ? c.text : ""))
+        .join("");
+      const parsed = summaryShape.safeParse(
+        (() => {
+          try {
+            const j = JSON.parse(text);
+            return { matches: j.matches?.slice(0, 8), questions: j.questions?.slice(0, 8) };
+          } catch {
+            return null;
+          }
+        })(),
+      );
+      if (!parsed.success) return { summary: null, error: "לא הצלחנו לכתוב את הסיכום. נסו שוב." };
+      await supabaseAdmin.from("games").update(role === "a" ? { summary_a: parsed.data } : { summary_b: parsed.data }).eq("id", g.id);
+      return { summary: parsed.data, error: null };
+    } catch (e) {
+      console.error("summary failed", e instanceof GatewayError ? { code: e.code, ids: e.ids } : e);
+      if (e instanceof GatewayError && e.httpStatus === 429) return { summary: null, error: "יש עומס כרגע. נסו שוב בעוד דקה." };
+      if (e instanceof GatewayError && e.httpStatus === 402) return { summary: null, error: "הסיכום לא זמין כרגע." };
+      return { summary: null, error: "לא הצלחנו לכתוב את הסיכום. נסו שוב." };
+    }
   });
 
 export const submitAnswers = createServerFn({ method: "POST" })
