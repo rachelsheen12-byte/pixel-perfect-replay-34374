@@ -277,7 +277,9 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
     if (hydrated) localStorage.setItem(key, JSON.stringify({ answers, step, pre }));
   }, [answers, step, pre, hydrated, key]);
 
-  useEffect(() => window.scrollTo(0, 0), [step, pre]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step, pre]);
 
   if (!hydrated) return null;
 
