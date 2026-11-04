@@ -35,8 +35,8 @@ export const createGame = createServerFn({ method: "POST" })
       .object({
         nameA: z.string().trim().min(1).max(40),
         nameB: z.string().trim().min(1).max(40),
-        fullName: z.string().trim().min(3).max(80).refine((v) => v.split(/\s+/).length >= 2),
-        phone: z.string().regex(/^0\d{8,9}$/),
+        fullName: z.string().trim().max(80).optional(),
+        phone: z.string().max(20).optional(),
         code: z.string().max(20).optional(),
       })
       .parse(d),
@@ -48,7 +48,7 @@ export const createGame = createServerFn({ method: "POST" })
     const token_b = rid(24);
     const { error } = await supabaseAdmin.from("games").insert({
       id, name_a: data.nameA, name_b: data.nameB, token_a, token_b,
-      paid: data.code?.trim() === "1234", buyer_name: data.fullName, buyer_phone: data.phone,
+      paid: data.code?.trim() === "1234", buyer_name: data.fullName || null, buyer_phone: data.phone || null,
     });
     if (error) throw new Error("לא הצלחנו ליצור משחק");
     return { id, tokenA: token_a, tokenB: token_b };

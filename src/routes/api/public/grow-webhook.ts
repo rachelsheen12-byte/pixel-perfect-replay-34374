@@ -48,15 +48,17 @@ export const Route = createFileRoute("/api/public/grow-webhook")({
         if (!(sum >= PRICE_ILS)) return new Response("ok");
         const tx = (body["transactionId"] ?? body["transactionCode"] ?? body["asmachta"] ?? "").slice(0, 100);
         const phone = (body["payerPhone"] ?? body["phone"] ?? "").replace(/[^\d]/g, "").replace(/^972/, "0");
-        if (!tx || !phone) return new Response("ok");
+        if (!tx) return new Response("ok");
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: dup } = await supabaseAdmin.from("games").select("id").eq("grow_transaction_id", tx).maybeSingle();
         if (dup) return new Response("ok");
-        const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-        const { data: g } = await supabaseAdmin.from("games").select("id")
-          .eq("paid", false).eq("buyer_phone", phone).gte("created_at", since)
-          .order("created_at", { ascending: false }).limit(1).maybeSingle();
+        // Entry no longer asks for a phone: match by phone if one was saved, else the newest unpaid game from the last 30 minutes.
+        const recent = () => supabaseAdmin.from("games").select("id").eq("paid", false)
+          .gte("created_at", new Date(Date.now() - 30 * 60 * 1000).toISOString())
+          .order("created_at", { ascending: false }).limit(1);
+        let g = phone ? (await recent().eq("buyer_phone", phone).maybeSingle()).data : null;
+        if (!g) g = (await recent().is("buyer_phone", null).maybeSingle()).data;
         if (!g) { console.warn("Grow payment with no matching game"); return new Response("ok"); }
         await supabaseAdmin.from("games")
           .update({ paid: true, paid_at: new Date().toISOString(), grow_transaction_id: tx })
