@@ -30,7 +30,7 @@ export const Route = createFileRoute("/play/$gameId")({
       { title: "המשחק שלכם – לפני הדייט" },
       { name: "description", content: "ענו על 25 השאלות וגלו אם אתם מתאימים, עוד לפני שנפגשים." },
       { property: "og:title", content: "הוזמנת לשחק: לפני הדייט – בואו נדבר תכל׳ס" },
-      { property: "og:description", content: "25 שאלות שיעזרו לנו לגלות אם אנחנו מתאימים. כל אחד עונה לבד ובלי להציץ." },
+      { property: "og:description", content: "30 שאלות שיעזרו לנו לגלות אם אנחנו מתאימים. כל אחד עונה לבד ובלי להציץ." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },

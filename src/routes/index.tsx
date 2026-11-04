@@ -9,9 +9,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "לפני הדייט – בואו נדבר תכל׳ס" },
-      { name: "description", content: "25 שאלות שיעזרו לנו לגלות אם אנחנו מתאימים, עוד לפני שנפגשים." },
+      { name: "description", content: "30 שאלות שיעזרו לנו לגלות אם אנחנו מתאימים, עוד לפני שנפגשים." },
       { property: "og:title", content: "לפני הדייט – בואו נדבר תכל׳ס" },
-      { property: "og:description", content: "25 שאלות שיעזרו לנו לגלות אם אנחנו מתאימים." },
+      { property: "og:description", content: "30 שאלות שיעזרו לנו לגלות אם אנחנו מתאימים." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -57,7 +57,7 @@ function Index() {
             <br />
             בואו נדבר תכל׳ס
           </h1>
-          <p className="font-display text-xl">25 שאלות שיעזרו לנו לגלות אם אנחנו מתאימים.</p>
+          <p className="font-display text-xl">30 שאלות שיעזרו לנו לגלות אם אנחנו מתאימים.</p>
           <p className="text-lg leading-relaxed text-muted-foreground">
             עוד לא נפגשתם? מצוין.
             <br />
