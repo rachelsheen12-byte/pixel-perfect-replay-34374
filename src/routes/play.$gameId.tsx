@@ -6,7 +6,18 @@ import { Bell, ChevronRight, Copy, Share2 } from "lucide-react";
 import { z } from "zod";
 import { AlexisSays, Brand, GhostButton, GoldButton, Shell, VideoSlot } from "@/components/alexis";
 import { getGameState, submitAnswers } from "@/lib/game.functions";
-import { QUESTIONS, ROUNDS, TOTAL, compare, ending, roundSummary, type Bucket } from "@/lib/questions";
+import {
+  SKIPPED,
+  answerText,
+  compare,
+  ending,
+  getSet,
+  isUsable,
+  roundSummary,
+  type Answer,
+  type Bucket,
+  type QuestionSet,
+} from "@/lib/questions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/play/$gameId")({
@@ -14,10 +25,10 @@ export const Route = createFileRoute("/play/$gameId")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "המשחק שלכם – אלקסיס" },
-      { name: "description", content: "ענו על 38 השאלות של אלקסיס וגלו איפה אתם חושבים אותו דבר." },
-      { property: "og:title", content: "הוזמנת לשחק: שווה לנו להיפגש?" },
-      { property: "og:description", content: "38 שאלות לפני דייט ראשון. כל אחד עונה לבד ובלי להציץ." },
+      { title: "המשחק שלכם – לפני הדייט" },
+      { name: "description", content: "ענו על 25 השאלות וגלו אם אתם מתאימים, עוד לפני שנפגשים." },
+      { property: "og:title", content: "הוזמנת לשחק: לפני הדייט – בואו נדבר תכל׳ס" },
+      { property: "og:description", content: "25 שאלות שיעזרו לנו לגלות אם אנחנו מתאימים. כל אחד עונה לבד ובלי להציץ." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },
@@ -28,17 +39,17 @@ export const Route = createFileRoute("/play/$gameId")({
 
 type Step = { type: "intro"; r: number } | { type: "q"; i: number } | { type: "outro"; r: number } | { type: "review" };
 
-const STEPS: Step[] = (() => {
+function buildSteps(rounds: QuestionSet["rounds"]): Step[] {
   const s: Step[] = [];
   let i = 0;
-  ROUNDS.forEach((round, r) => {
+  rounds.forEach((round, r) => {
     s.push({ type: "intro", r });
     round.questions.forEach(() => s.push({ type: "q", i: i++ }));
     if (round.outro) s.push({ type: "outro", r });
   });
   s.push({ type: "review" });
   return s;
-})();
+}
 
 function Play() {
   const { gameId } = Route.useParams();
@@ -83,7 +94,17 @@ function Play() {
         </div>
       </Shell>
     );
-  if (s.results) return <Results me={s.myName} other={s.otherName} mine={s.results.mine} theirs={s.results.theirs} />;
+  if (s.results)
+    return (
+      <Results
+        me={s.myName}
+        other={s.otherName}
+        mine={s.results.mine}
+        theirs={s.results.theirs}
+        myShare={s.results.myShare}
+        set={getSet(s.version)}
+      />
+    );
   if (s.myDone)
     return (
       <Shell className="justify-center text-center">
@@ -204,7 +225,11 @@ function InviteButtons({ gameId, token, name }: { gameId: string; token: string;
 
 function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token: string; state: GameState; onDone: () => void }) {
   const key = `alexis:${gameId}:${state.role}`;
-  const [answers, setAnswers] = useState<(number | null)[]>(() => Array(TOTAL).fill(null));
+  const set = getSet(state.version);
+  const { rounds: ROUNDS, questions: QUESTIONS, total: TOTAL } = set;
+  const STEPS = useMemo(() => buildSteps(set.rounds), [set]);
+  const [answers, setAnswers] = useState<(Answer | null)[]>(() => Array(TOTAL).fill(null));
+  const [shareHealth, setShareHealth] = useState(false);
   const [step, setStep] = useState(0);
   const [pre, setPre] = useState<"invite" | "welcome" | null>(state.role === "a" ? "invite" : "welcome");
   const [hydrated, setHydrated] = useState(false);
@@ -258,7 +283,8 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
           </p>
           <VideoSlot kind="intro" />
           <AlexisSays>
-            ברוכים הבאים למשחק שלי. עוד לא נפגשתם וכבר אני נכנסת לכם לעניינים. בשלושים ושמונה השאלות הבאות נגלה אם יש פה
+            ברוכים הבאים למשחק שלי. עוד לא נפגשתם וכבר אני נכנסת לכם לעניינים.{" "}
+            {set.id === "legacy" ? "בשלושים ושמונה" : "בעשרים וחמש"} השאלות הבאות נגלה אם יש פה
             משהו ששווה פגישה. כל אחד עונה לבד ובלי להציץ. יאללה מתחילים.
           </AlexisSays>
           <GoldButton onClick={() => setPre(null)}>מתחילים</GoldButton>
@@ -296,10 +322,10 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
         {header}
         <div key={step} className="animate-rise flex flex-1 flex-col justify-center space-y-8">
           <div className="text-center">
-            <div className="text-sm tracking-[0.3em] text-gold">סבב {r.number} מתוך {ROUNDS.length}</div>
+            <div className="text-sm tracking-[0.3em] text-gold">{set.unit} {r.number} מתוך {ROUNDS.length}</div>
             <h2 className="mt-3 font-display text-4xl font-bold">{r.title}</h2>
           </div>
-          <AlexisSays>{r.intro}</AlexisSays>
+          {r.intro && <AlexisSays>{r.intro}</AlexisSays>}
           <GoldButton onClick={next}>יאללה</GoldButton>
         </div>
       </Shell>
@@ -327,17 +353,30 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
         <div key={step} className="animate-rise space-y-8">
           <div>
             <div className="text-sm text-gold">
-              סבב {round.number} · שאלה {cur.i + 1} מתוך {TOTAL}
+              {set.unit} {round.number} · שאלה {cur.i + 1} מתוך {TOTAL}
             </div>
             <h2 className="mt-3 font-display text-3xl font-bold leading-snug">{q.text}</h2>
+            {q.multi && <p className="mt-2 text-sm text-muted-foreground">ניתן לבחור יותר מתשובה אחת.</p>}
           </div>
           <div className="space-y-3">
             {q.options.map((opt, oi) => {
-              const sel = answers[cur.i] === oi;
+              const cv = answers[cur.i];
+              const sel = Array.isArray(cv) ? cv.includes(oi) : cv === oi;
               return (
                 <button
                   key={oi}
                   onClick={() => {
+                    if (q.multi) {
+                      setAnswers((a) =>
+                        a.map((v, j) => {
+                          if (j !== cur.i) return v;
+                          const list = Array.isArray(v) ? v : [];
+                          const nextList = list.includes(oi) ? list.filter((x) => x !== oi) : [...list, oi].sort();
+                          return nextList.length ? nextList : null;
+                        }),
+                      );
+                      return;
+                    }
                     setAnswers((a) => a.map((v, j) => (j === cur.i ? oi : v)));
                     setTimeout(next, 220);
                   }}
@@ -351,6 +390,22 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
               );
             })}
           </div>
+          {q.multi && (
+            <GoldButton disabled={!Array.isArray(answers[cur.i])} onClick={next}>
+              המשך
+            </GoldButton>
+          )}
+          {q.optional && (
+            <GhostButton
+              onClick={() => {
+                setAnswers((a) => a.map((v, j) => (j === cur.i ? SKIPPED : v)));
+                setTimeout(next, 120);
+              }}
+              className={cn(answers[cur.i] === SKIPPED && "border-gold text-gold")}
+            >
+              דילוג על השאלה
+            </GhostButton>
+          )}
         </div>
       </Shell>
     );
@@ -358,6 +413,7 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
 
   // review
   const missing = answers.findIndex((a) => a === null);
+  const hasPrivate = QUESTIONS.some((qq, i) => qq.private && isUsable(qq, answers[i]));
   return (
     <Shell>
       {header}
@@ -369,6 +425,20 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
             חסרה תשובה לשאלה {missing + 1} – לחצו לחזרה
           </button>
         )}
+        {hasPrivate && (
+          <label className="glass flex items-start gap-3 rounded-xl p-4 text-right">
+            <input
+              type="checkbox"
+              checked={shareHealth}
+              onChange={(e) => setShareHealth(e.target.checked)}
+              className="mt-1 h-5 w-5 accent-[var(--gold)]"
+            />
+            <span>
+              אני מסכים/ה ש{state.otherName} יראה/תראה את התשובות שלי על בריאות ורווחה אישית.
+              <span className="block text-sm text-muted-foreground">בלי הסכמה הן לא יוצגו. הן גם לא נכללות בחישוב ההתאמה.</span>
+            </span>
+          </label>
+        )}
         {err && <p className="text-destructive">{err}</p>}
         <GoldButton
           disabled={missing >= 0 || sending}
@@ -376,7 +446,7 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
             setSending(true);
             setErr("");
             try {
-              await submit({ data: { gameId, token, answers: answers as number[] } });
+              await submit({ data: { gameId, token, answers: answers as Answer[], shareHealth: hasPrivate && shareHealth } });
               localStorage.removeItem(key);
               onDone();
             } catch {
@@ -398,11 +468,28 @@ const BUCKETS: { id: Bucket; title: string; sub: string; tone: string }[] = [
   { id: "skip", title: "אל תדלגו על זה", sub: "פערים משמעותיים בנושאים שבאמת חשובים.", tone: "border-wine text-accent-foreground" },
 ];
 
-function Results({ me, other, mine, theirs }: { me: string; other: string; mine: number[]; theirs: number[] }) {
+function Results({
+  me,
+  other,
+  mine,
+  theirs,
+  myShare,
+  set,
+}: {
+  me: string;
+  other: string;
+  mine: Answer[];
+  theirs: Answer[];
+  myShare: boolean;
+  set: QuestionSet;
+}) {
   const [open, setOpen] = useState(false);
-  const items = useMemo(() => compare(mine, theirs), [mine, theirs]);
-  const end = ending(mine[29]!, theirs[29]!);
-  const hidden = roundSummary(items, 6);
+  const items = useMemo(() => compare(mine, theirs, set), [mine, theirs, set]);
+  const legacy = set.id === "legacy";
+  // The 38-question set ended with "do we want to meet?"; the current set has no such question.
+  const end = legacy && mine.length >= 30 && theirs.length >= 30 ? ending(mine[29] as number, theirs[29] as number) : null;
+  const hidden = legacy ? roundSummary(items, 6) : { total: 0, similar: 0, gaps: 0, close: 0 };
+  const privateQs = set.questions.map((q, i) => ({ q, i })).filter((x) => x.q.private);
 
   if (!open)
     return (
@@ -443,11 +530,11 @@ function Results({ me, other, mine, theirs }: { me: string; other: string; mine:
                     <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
                       <div>
                         <div className="text-xs text-muted-foreground">{me}</div>
-                        <div>{x.question.options[x.a]}</div>
+                        <div>{answerText(x.question, x.a)}</div>
                       </div>
                       <div>
                         <div className="text-xs text-muted-foreground">{other}</div>
-                        <div>{x.question.options[x.b]}</div>
+                        <div>{answerText(x.question, x.b)}</div>
                       </div>
                     </div>
                   </div>
@@ -480,11 +567,37 @@ function Results({ me, other, mine, theirs }: { me: string; other: string; mine:
         </section>
       )}
 
-      <div className="glass my-10 rounded-2xl p-6 text-center font-display text-2xl leading-snug">
-        {end === "both" && <>שניכם רוצים להיפגש.<br />עכשיו לפחות אתם מגיעים לדייט עם קצת פחות ניחושים.</>}
-        {end === "clarify" && <>יש עניין – אבל יש משהו שכדאי לפתוח לפני שקובעים.</>}
-        {end === "no" && <>לא כל התאמה צריכה להפוך לדייט.<br />לפעמים לגלות את זה לפני הפגישה זו בדיוק התוצאה הטובה.</>}
-      </div>
+      {privateQs.length > 0 && (
+        <section className="animate-rise mt-10 space-y-3">
+          <div className="border-r-4 border-gold/50 pr-3 text-gold">
+            <h2 className="font-display text-2xl font-bold">בריאות ורווחה אישית</h2>
+            <p className="text-sm text-muted-foreground">לא נכלל בחישוב ההתאמה. מוצג רק למי שהסכים/ה לשתף.</p>
+          </div>
+          {privateQs.map(({ q, i }) => (
+            <div key={q.id} className="glass rounded-xl p-4">
+              <div className="font-medium">{q.topic}</div>
+              <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <div className="text-xs text-muted-foreground">{me}{!myShare && " (רק את/ה רואה)"}</div>
+                  <div>{answerText(q, mine[i])}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground">{other}</div>
+                  <div>{answerText(q, theirs[i])}</div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {end && (
+        <div className="glass my-10 rounded-2xl p-6 text-center font-display text-2xl leading-snug">
+          {end === "both" && <>שניכם רוצים להיפגש.<br />עכשיו לפחות אתם מגיעים לדייט עם קצת פחות ניחושים.</>}
+          {end === "clarify" && <>יש עניין – אבל יש משהו שכדאי לפתוח לפני שקובעים.</>}
+          {end === "no" && <>לא כל התאמה צריכה להפוך לדייט.<br />לפעמים לגלות את זה לפני הפגישה זו בדיוק התוצאה הטובה.</>}
+        </div>
+      )}
 
       <div className="space-y-6 pb-10">
         <VideoSlot kind="ending" />

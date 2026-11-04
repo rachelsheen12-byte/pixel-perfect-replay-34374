@@ -7,10 +7,10 @@ import { createGame } from "@/lib/game.functions";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "אלקסיס – שווה לנו להיפגש?" },
-      { name: "description", content: "38 שאלות, 6 סבבים, 2 אנשים. בדקו תיאום ציפיות לפני הדייט הראשון." },
-      { property: "og:title", content: "אלקסיס – שווה לנו להיפגש?" },
-      { property: "og:description", content: "עוד לא נפגשתם? בואו נגלה אם אתם מחפשים את אותו הדבר." },
+      { title: "לפני הדייט – בואו נדבר תכל׳ס" },
+      { name: "description", content: "25 שאלות שיעזרו לנו לגלות אם אנחנו מתאימים, עוד לפני שנפגשים." },
+      { property: "og:title", content: "לפני הדייט – בואו נדבר תכל׳ס" },
+      { property: "og:description", content: "25 שאלות שיעזרו לנו לגלות אם אנחנו מתאימים." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -45,17 +45,18 @@ function Index() {
         <div className="animate-rise space-y-8">
           <Brand />
           <h1 className="font-display text-5xl font-black leading-tight">
-            <span className="text-gold-gradient">אלקסיס</span>
+            <span className="text-gold-gradient">לפני הדייט</span>
             <br />
-            שווה לנו להיפגש?
+            בואו נדבר תכל׳ס
           </h1>
+          <p className="font-display text-xl">25 שאלות שיעזרו לנו לגלות אם אנחנו מתאימים.</p>
           <p className="text-lg leading-relaxed text-muted-foreground">
             עוד לא נפגשתם? מצוין.
             <br />
             לפני שאתם משקיעים ערב שלם בדייט, בואו נגלה אם אתם בכלל מחפשים את אותו הדבר.
           </p>
           <div className="grid grid-cols-3 gap-2 font-display">
-            {[["38", "שאלות"], ["6", "סבבים"], ["2", "אנשים"]].map(([n, l]) => (
+            {[["25", "שאלות"], ["5", "פרקים"], ["2", "אנשים"]].map(([n, l]) => (
               <div key={l} className="glass rounded-xl py-4">
                 <div className="text-3xl text-gold">{n}</div>
                 <div className="text-sm text-muted-foreground">{l}</div>
@@ -75,7 +76,7 @@ function Index() {
         <div className="animate-rise space-y-6">
           <VideoSlot kind="intro" />
           <AlexisSays>
-            ברוכים הבאים למשחק שלי. עוד לא נפגשתם וכבר אני נכנסת לכם לעניינים. בשלושים ושמונה השאלות הבאות נגלה אם יש פה
+            ברוכים הבאים למשחק שלי. עוד לא נפגשתם וכבר אני נכנסת לכם לעניינים. בעשרים וחמש השאלות הבאות נגלה אם יש פה
             משהו ששווה פגישה, או שכדאי לגלות את הפערים לפני שמזמינים שולחן. כל אחד עונה לבד ובלי להציץ. יאללה מתחילים.
           </AlexisSays>
           <GoldButton onClick={() => setStep("names")}>מתחילים</GoldButton>
