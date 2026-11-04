@@ -2,10 +2,11 @@ import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "re
 import { Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMusic } from "@/components/music";
+import introVideo from "@/assets/videos/alexis_intro.mp4.asset.json";
 
 /** Set a video URL here once Alexis's clips are ready. */
 export const VIDEOS: Record<"intro" | "results" | "ending", string | null> = {
-  intro: null,
+  intro: introVideo.url,
   results: null,
   ending: null,
 };
