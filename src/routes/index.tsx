@@ -30,6 +30,7 @@ function Index() {
 
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+  const [code, setCode] = useState("");
 
   async function start() {
     const cleanPhone = phone.replace(/[^\d]/g, "");
@@ -37,11 +38,12 @@ function Index() {
     if (!/^0\d{8,9}$/.test(cleanPhone)) return setErr("מספר הטלפון לא נכון");
     setBusy(true);
     setErr("");
+    const free = code.trim() === "1234";
     // Open Grow inside the click so phones don't block it.
-    const growTab = window.open(GROW_PAYMENT_LINK, "_blank");
+    const growTab = free ? null : window.open(GROW_PAYMENT_LINK, "_blank");
     try {
-      const g = await create({ data: { nameA, nameB, fullName: fullName.trim(), phone: cleanPhone } });
-      if (!growTab) window.open(GROW_PAYMENT_LINK, "_blank");
+      const g = await create({ data: { nameA, nameB, fullName: fullName.trim(), phone: cleanPhone, code: code.trim() } });
+      if (!free && !growTab) window.open(GROW_PAYMENT_LINK, "_blank");
       navigate({ to: "/play/$gameId", params: { gameId: g.id }, search: { t: g.tokenA } });
     } catch {
       growTab?.close();
@@ -94,6 +96,7 @@ function Index() {
         <Field label="מה השם של האדם שאיתו את/ה משחק/ת?" value={nameB} onChange={setNameB} />
         <Field label="שם מלא לתשלום" value={fullName} onChange={setFullName} />
         <Field label="טלפון" value={phone} onChange={setPhone} />
+        <Field label="קוד (לא חובה)" value={code} onChange={setCode} />
         {err && <p className="text-sm text-destructive">{err}</p>}
         <GoldButton type="submit" disabled={busy || !nameA.trim() || !nameB.trim()}>
           {busy ? "פותחים תשלום…" : "לתשלום 9 ש״ח"}
