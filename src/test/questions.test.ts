@@ -16,16 +16,16 @@ const byId = (id: number) => QUESTIONS.find((q) => q.id === id)!;
 const legacyById = (id: number) => LEGACY_SET.questions.find((q) => q.id === id)!;
 
 describe("new questionnaire", () => {
-  it("has 25 questions in 5 chapters, in order", () => {
-    expect(QUESTIONS.length).toBe(25);
-    expect(ROUNDS.length).toBe(5);
-    expect(QUESTIONS.map((q) => q.id)).toEqual(Array.from({ length: 25 }, (_, i) => i + 1));
+  it("has 30 questions in 6 chapters, in order", () => {
+    expect(QUESTIONS.length).toBe(30);
+    expect(ROUNDS.length).toBe(6);
+    expect(QUESTIONS.map((q) => q.id)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
   });
-  it("questions 9, 10, 20, 24, 25 can be skipped", () =>
-    expect(QUESTIONS.filter((q) => q.optional).map((q) => q.id)).toEqual([9, 10, 20, 24, 25]));
+  it("questions 9, 10, 20, 24, 25, 27 can be skipped", () =>
+    expect(QUESTIONS.filter((q) => q.optional).map((q) => q.id)).toEqual([9, 10, 20, 24, 25, 27]));
   it("only education allows several answers", () => expect(QUESTIONS.filter((q) => q.multi).map((q) => q.id)).toEqual([8]));
   it("health and emotional answers never count in the match", () => {
-    const a = Array(25).fill(0);
+    const a = Array(30).fill(0);
     const b = [...a];
     b[23] = 2;
     b[24] = 2;
@@ -34,7 +34,7 @@ describe("new questionnaire", () => {
     expect(ids).not.toContain(25);
   });
   it("skipped and 'prefer not to answer' are left out", () => {
-    const a = Array(25).fill(0);
+    const a = Array(30).fill(0);
     const b = [...a];
     b[8] = SKIPPED;
     b[9] = 3; // מעדיף לא לענות
@@ -43,7 +43,7 @@ describe("new questionnaire", () => {
     expect(ids).not.toContain(10);
   });
   it("a skip is refused on a required question", () => {
-    const a: number[] = Array(25).fill(0);
+    const a: number[] = Array(30).fill(0);
     a[7] = [0] as unknown as number;
     expect(validAnswers(CURRENT_SET, a)).toBe(true);
     a[0] = SKIPPED;
@@ -76,7 +76,7 @@ describe("background music", () => {
 
 import { sharedItems } from "@/lib/summary";
 describe("personal AI summary input", () => {
-  const all = Array(25).fill(0);
+  const all = Array(30).fill(0);
   it("leaves out health answers when one side did not share", () => {
     const topics = sharedItems(CURRENT_SET, all, true, all, false).map((x) => x.question);
     expect(topics).not.toContain(byId(24).text);
