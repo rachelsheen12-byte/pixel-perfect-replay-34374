@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Brand, GoldButton, Shell } from "@/components/alexis";
 import { createGame } from "@/lib/game.functions";
-import { GROW_PAYMENT_LINK } from "@/lib/grow";
+import { GROW_PAYMENT_LINK, PRICE_ILS } from "@/lib/grow";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -99,7 +99,7 @@ function Index() {
         <Field label="קוד (לא חובה)" value={code} onChange={setCode} />
         {err && <p className="text-sm text-destructive">{err}</p>}
         <GoldButton type="submit" disabled={busy || !nameA.trim() || !nameB.trim()}>
-          {busy ? "פותחים תשלום…" : "לתשלום 9 ש״ח"}
+          {busy ? "פותחים תשלום…" : `לתשלום ${PRICE_ILS} ש״ח`}
         </GoldButton>
         <p className="text-center text-xs text-muted-foreground">
           התשלום מאובטח דרך Grow. בדף התשלום כתבו את אותו מספר טלפון.
