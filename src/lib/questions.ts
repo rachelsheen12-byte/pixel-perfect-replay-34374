@@ -8,15 +8,27 @@ export type Question = {
   critical?: boolean;
   /** options are categories, not a scale: any different answer is a "talk" topic */
   nominal?: boolean;
+  /** more than one option may be chosen */
+  multi?: boolean;
+  /** the player may skip this question */
+  optional?: boolean;
+  /** health/emotional: never scored, shown to the other side only with consent */
+  private?: boolean;
 };
 
 export type Round = {
   number: number;
   title: string;
-  intro: string;
+  intro?: string;
   outro?: string;
   questions: Question[];
 };
+
+/** A single option index, several indexes (multi), SKIPPED, or NOT_SHARED (hidden by the other side). */
+export type Answer = number | number[];
+export const SKIPPED = -1;
+export const NOT_SHARED = -2;
+const DECLINE = "מעדיף לא לענות";
 
 const q = (
   id: number,
@@ -26,7 +38,69 @@ const q = (
   extra: Partial<Question> = {},
 ): Question => ({ id, text, topic, options, ...extra });
 
+const YES_NO = ["כן", "לא"];
+
 export const ROUNDS: Round[] = [
+  {
+    number: 1,
+    title: "דייטים, זוגיות ואהבה",
+    intro: "בחרו את התשובה שהכי מתארת אתכם. אין תשובות נכונות או לא נכונות. המטרה היא להכיר באמת, עוד לפני שנפגשים.",
+    questions: [
+      q(1, "מי לדעתך צריך לשלם בדייט הראשון?", "מי משלם בדייט הראשון", ["הגבר משלם", "האישה משלמת", "חצי־חצי", "מי שהזמין משלם", "מחליטים יחד"], { nominal: true }),
+      q(2, "איזה קשר אתה מחפש כרגע?", "סוג הקשר", ["זוגיות רצינית עם כוונה לחיים משותפים", "זוגיות רצינית, אבל בלי לחץ", "קשר קליל ולא מחייב", "חברות ובילויים, ונראה לאן זה מתקדם", "עדיין לא החלטתי"], { values: [0, 1, 3, 2, 1.5], critical: true }),
+      q(3, "מהי תפיסת הזוגיות שלך?", "תפיסת הזוגיות", ["זוגיות מונוגמית ובלעדית", "זוגיות פתוחה בהסכמה", "פוליאמוריה", "עדיין בוחן מה מתאים לי"], { values: [0, 2, 3, 1], critical: true }),
+      q(4, "בזוגיות, מה יותר מאפיין אותך?", "לפנק ולהתפנק", ["אוהב לפנק ולתת", "אוהב להתפנק ולקבל", "אוהב לפנק ולהתפנק במידה שווה", "פחות מתחבר למחוות של פינוק"], { nominal: true }),
+    ],
+  },
+  {
+    number: 2,
+    title: "עבודה, כסף ועצמאות",
+    questions: [
+      q(5, "באילו שעות אתה עובד בדרך כלל?", "שעות עבודה", ["בעיקר בשעות היום", "בעיקר בשעות הלילה", "במשמרות משתנות", "שעות גמישות ללא סדר יום קבוע", "אינני עובד כרגע"], { nominal: true }),
+      q(6, "האם אתה עצמאי או שכיר?", "עצמאי או שכיר", ["עצמאי", "שכיר", "גם עצמאי וגם שכיר", "לא עובד כרגע"], { nominal: true }),
+      q(7, "העבודה שלך בעיקר:", "סוג העבודה", ["פיזית", "מנטלית / משרדית", "משלבת עבודה פיזית ומנטלית", "לא עובד כרגע"], { nominal: true }),
+      q(8, "מהי ההשכלה שלך?", "השכלה", ["השכלה תיכונית", "הכשרה מקצועית או תעודה", "תואר ראשון", "תואר שני ומעלה", "אוטודידקט – לומד בעיקר בעצמי", "אחר"], { multi: true }),
+      q(9, "מה מצבך הכלכלי כיום?", "מצב כלכלי", ["יש לי חסכונות ואין לי חובות", "יש לי גם חסכונות וגם חובות", "אין לי חסכונות ואין לי חובות", "יש לי חובות וללא חסכונות", DECLINE], { nominal: true, optional: true }),
+      q(10, "מהי הכנסתך החודשית האישית נטו?", "הכנסה חודשית", ["פחות מ־10,000 ₪", "10,000 ₪ עד 15,000 ₪", "מעל 15,000 ₪", DECLINE], { optional: true }),
+      q(11, "האם יש לך רכב?", "רכב", ["אין לי רכב", "כן, רכב חדש יחסית, עד 3 שנים", "כן, רכב בן 3 עד 10 שנים", "כן, רכב בן יותר מ־10 שנים"], { nominal: true }),
+      q(12, "זכית ב־10 מיליון ₪ בלוטו. מה תעשה קודם?", "זכייה בלוטו", ["אקנה בית", "אשקיע את הכסף", "אעזוב את העבודה ואטייל בעולם", "אעזור למשפחה ולחברים", "אפתח עסק או אגשים חלום", "אשלב כמה מהאפשרויות"], { nominal: true }),
+      q(13, "מהו מקור ההכנסה שלך?", "מקור הכנסה", ["תלוי בהכנסה מעבודה בלבד", "יש לי הכנסה מעבודה וגם הכנסה פסיבית", "יש לי הכנסה פסיבית שמאפשרת לי לא לעבוד"]),
+    ],
+  },
+  {
+    number: 3,
+    title: "ילדים ומשפחה",
+    questions: [
+      q(14, "האם יש לך ילדים?", "ילדים קיימים", ["אין לי ילדים", "כן, ילד אחד", "כן, שני ילדים", "כן, שלושה ילדים או יותר"]),
+      q(15, "האם אתה רוצה ילדים בעתיד?", "ילדים בעתיד", ["כן, בהחלט", "אולי, תלוי בבת הזוג ובנסיבות", "לא, אינני רוצה ילדים", "כבר יש לי ילדים ואינני רוצה נוספים", "עדיין לא החלטתי"], { values: [0, 1.5, 3, 3, 1.5], critical: true }),
+    ],
+  },
+  {
+    number: 4,
+    title: "אורח חיים והרגלים",
+    questions: [
+      q(16, "האם אתה עושה ספורט?", "ספורט", ["כמעט כל יום", "3–4 פעמים בשבוע", "פעם או פעמיים בשבוע", "לעיתים רחוקות", "בכלל לא"]),
+      q(17, "עד כמה אתה מקפיד על תזונה?", "תזונה", ["מקפיד מאוד על תזונה בריאה", "משתדל לאכול בריא רוב הזמן", "אוכל מה שבא לי, עם קצת מודעות", "לא מייחס חשיבות מיוחדת לתזונה"]),
+      q(18, "האם אתה מעשן?", "עישון", ["לא, מעולם לא עישנתי", "לא, הפסקתי לעשן", "כן, מדי פעם", "כן, באופן קבוע"], { values: [0, 0, 2, 3], critical: true }),
+      q(19, "האם אתה שותה אלכוהול?", "אלכוהול", ["בכלל לא", "באירועים מיוחדים בלבד", "מדי פעם, בבילויים", "כמה פעמים בשבוע", "כמעט בכל יום"]),
+      q(20, "האם אתה משתמש בסמים, כולל קנאביס (וויד)?", "סמים וקנאביס", YES_NO, { values: [0, 2], critical: true, optional: true }),
+      q(21, "האם אתה אוהב לבשל?", "בישול", YES_NO, { nominal: true }),
+      q(22, "האם יש לך תחביב קבוע?", "תחביב קבוע", YES_NO, { nominal: true }),
+      q(23, "האם יש לך קעקועים?", "קעקועים", YES_NO, { nominal: true }),
+    ],
+  },
+  {
+    number: 5,
+    title: "בריאות ורווחה אישית",
+    questions: [
+      q(24, "האם יש לך בעיות בריאותיות?", "בריאות", ["לא, אני בריא בדרך כלל", "יש לי חריגות קלות בבדיקות דם", "כן, יש לי בעיות בריאותיות"], { optional: true, private: true }),
+      q(25, "האם אתה מתמודד עם קשיים נפשיים או רגשיים?", "רווחה רגשית", ["לא", "לעיתים, בעיקר בעקבות המצב והתקופה", "כן, אני מתמודד עם קשיים נפשיים או רגשיים"], { optional: true, private: true }),
+    ],
+  },
+];
+
+/** The 38-question set; kept so games started or finished on it still open correctly. */
+export const LEGACY_ROUNDS: Round[] = [
   {
     number: 1,
     title: "מה אנחנו בכלל מחפשים?",
@@ -119,20 +193,50 @@ export const ROUNDS: Round[] = [
   },
 ];
 
-export const QUESTIONS: Question[] = ROUNDS.flatMap((r) => r.questions);
+export type QuestionSet = { id: "v2" | "legacy"; unit: string; rounds: Round[]; questions: Question[]; total: number };
+
+const makeSet = (id: QuestionSet["id"], unit: string, rounds: Round[]): QuestionSet => {
+  const questions = rounds.flatMap((r) => r.questions);
+  return { id, unit, rounds, questions, total: questions.length };
+};
+
+export const CURRENT_SET = makeSet("v2", "פרק", ROUNDS);
+export const LEGACY_SET = makeSet("legacy", "סבב", LEGACY_ROUNDS);
+export const getSet = (id: QuestionSet["id"]) => (id === "legacy" ? LEGACY_SET : CURRENT_SET);
+
+export const QUESTIONS: Question[] = CURRENT_SET.questions;
 export const TOTAL = QUESTIONS.length;
 
 export type Bucket = "common" | "talk" | "skip";
 
 export type Comparison = {
   question: Question;
-  a: number;
-  b: number;
+  a: Answer;
+  b: Answer;
   bucket: Bucket;
 };
 
-export function classify(question: Question, a: number, b: number): Bucket {
-  if (question.nominal) return a === b ? "common" : "talk";
+/** False when the answer was skipped, hidden or "prefer not to answer": it is then left out of the match. */
+export function isUsable(question: Question, x: Answer | null | undefined): x is Answer {
+  if (x == null) return false;
+  if (Array.isArray(x)) return x.length > 0;
+  return x >= 0 && question.options[x] !== DECLINE;
+}
+
+export function answerText(question: Question, x: Answer | null | undefined): string {
+  if (x == null || x === SKIPPED) return "דילג/ה על השאלה";
+  if (x === NOT_SHARED) return "בחר/ה לא לשתף";
+  if (Array.isArray(x)) return x.map((i) => question.options[i]).join(", ");
+  return question.options[x] ?? "";
+}
+
+export function classify(question: Question, a: Answer, b: Answer): Bucket {
+  if (Array.isArray(a) || Array.isArray(b)) {
+    const sa = [...(Array.isArray(a) ? a : [a])].sort().join();
+    const sb = [...(Array.isArray(b) ? b : [b])].sort().join();
+    return sa === sb ? "common" : "talk";
+  }
+  if (question.nominal) return a === b ? "common" : question.critical ? "skip" : "talk";
   const v = question.values ?? question.options.map((_, i) => i);
   const d = Math.abs((v[a] ?? a) - (v[b] ?? b));
   // Deal-breaker answer by one side while the other doesn't share it
@@ -145,24 +249,25 @@ export function classify(question: Question, a: number, b: number): Bucket {
   return question.critical ? "skip" : "talk";
 }
 
-export function compare(a: number[], b: number[]): Comparison[] {
+/** Health/emotional questions and skipped answers never count toward the match. */
+export function compare(a: Answer[], b: Answer[], set: QuestionSet = CURRENT_SET): Comparison[] {
   // Games started before a round was added only compare questions both players answered.
-  return QUESTIONS.flatMap((question, i) =>
-    a[i] == null || b[i] == null
+  return set.questions.flatMap((question, i) =>
+    question.private || !isUsable(question, a[i]) || !isUsable(question, b[i])
       ? []
       : [{ question, a: a[i]!, b: b[i]!, bucket: classify(question, a[i]!, b[i]!) }],
   );
 }
 
-/** Per-round tally: similar answers vs significant gaps (no answer is "right"). */
+/** Per-round tally of the 38-question set: similar answers vs significant gaps (no answer is "right"). */
 export function roundSummary(items: Comparison[], roundNumber: number) {
-  const round = ROUNDS.find((r) => r.number === roundNumber)!;
+  const round = LEGACY_ROUNDS.find((r) => r.number === roundNumber)!;
   const list = items.filter((x) => round.questions.includes(x.question));
   const isGap = (x: Comparison) => {
     if (x.bucket === "skip") return true;
     if (x.question.nominal) return false;
     const v = x.question.values ?? x.question.options.map((_, i) => i);
-    return Math.abs(v[x.a]! - v[x.b]!) >= 2;
+    return Math.abs(v[x.a as number]! - v[x.b as number]!) >= 2;
   };
   const similar = list.filter((x) => x.bucket === "common").length;
   const gaps = list.filter(isGap).length;
@@ -175,4 +280,16 @@ export function ending(a30: number, b30: number): Ending {
   if (a30 === 3 || b30 === 3) return "no";
   if (a30 === 0 && b30 === 0) return "both";
   return "clarify";
+}
+
+/** Checks one player's submission against a question set. */
+export function validAnswers(set: QuestionSet, answers: unknown[]): answers is Answer[] {
+  const legacyOk = set.id === "legacy" && (answers.length === 30 || answers.length === 38);
+  if (answers.length !== set.total && !legacyOk) return false;
+  return answers.every((x, i) => {
+    const qn = set.questions[i]!;
+    const ok = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) < qn.options.length;
+    if (Array.isArray(x)) return !!qn.multi && x.length > 0 && x.every(ok) && new Set(x).size === x.length;
+    return ok(x) || (!!qn.optional && x === SKIPPED);
+  });
 }
