@@ -15,6 +15,13 @@
       "when": 1793824802816,
       "tag": "0001_add_game_summaries",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793826033207,
+      "tag": "0002_game_payments",
+      "breakpoints": true
     }
   ]
 }

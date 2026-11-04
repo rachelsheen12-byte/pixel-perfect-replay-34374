@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Brand, GoldButton, Shell } from "@/components/alexis";
 import { createGame } from "@/lib/game.functions";
+import { GROW_PAYMENT_LINK } from "@/lib/grow";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -27,13 +28,23 @@ function Index() {
   const create = useServerFn(createGame);
   const navigate = useNavigate();
 
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+
   async function start() {
+    const cleanPhone = phone.replace(/[^\d]/g, "");
+    if (fullName.trim().split(/\s+/).length < 2) return setErr("כתבו שם פרטי ושם משפחה");
+    if (!/^0\d{8,9}$/.test(cleanPhone)) return setErr("מספר הטלפון לא נכון");
     setBusy(true);
     setErr("");
+    // Open Grow inside the click so phones don't block it.
+    const growTab = window.open(GROW_PAYMENT_LINK, "_blank");
     try {
-      const g = await create({ data: { nameA, nameB } });
+      const g = await create({ data: { nameA, nameB, fullName: fullName.trim(), phone: cleanPhone } });
+      if (!growTab) window.open(GROW_PAYMENT_LINK, "_blank");
       navigate({ to: "/play/$gameId", params: { gameId: g.id }, search: { t: g.tokenA } });
     } catch {
+      growTab?.close();
       setErr("משהו השתבש, נסו שוב");
       setBusy(false);
     }
@@ -81,10 +92,15 @@ function Index() {
       >
         <Field label="מה השם שלך?" value={nameA} onChange={setNameA} />
         <Field label="מה השם של האדם שאיתו את/ה משחק/ת?" value={nameB} onChange={setNameB} />
+        <Field label="שם מלא לתשלום" value={fullName} onChange={setFullName} />
+        <Field label="טלפון" value={phone} onChange={setPhone} />
         {err && <p className="text-sm text-destructive">{err}</p>}
         <GoldButton type="submit" disabled={busy || !nameA.trim() || !nameB.trim()}>
-          {busy ? "יוצרים את המשחק…" : "המשך"}
+          {busy ? "פותחים תשלום…" : "לתשלום 9 ש״ח"}
         </GoldButton>
+        <p className="text-center text-xs text-muted-foreground">
+          התשלום מאובטח דרך Grow. בדף התשלום כתבו את אותו מספר טלפון.
+        </p>
       </form>
     </Shell>
   );

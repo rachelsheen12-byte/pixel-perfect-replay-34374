@@ -31,16 +31,24 @@ function rid(len: number) {
 
 export const createGame = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    z.object({ nameA: z.string().trim().min(1).max(40), nameB: z.string().trim().min(1).max(40) }).parse(d),
+    z
+      .object({
+        nameA: z.string().trim().min(1).max(40),
+        nameB: z.string().trim().min(1).max(40),
+        fullName: z.string().trim().min(3).max(80).refine((v) => v.split(/\s+/).length >= 2),
+        phone: z.string().regex(/^0\d{8,9}$/),
+      })
+      .parse(d),
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const id = rid(10);
     const token_a = rid(24);
     const token_b = rid(24);
-    const { error } = await supabaseAdmin
-      .from("games")
-      .insert({ id, name_a: data.nameA, name_b: data.nameB, token_a, token_b });
+    const { error } = await supabaseAdmin.from("games").insert({
+      id, name_a: data.nameA, name_b: data.nameB, token_a, token_b,
+      paid: false, buyer_name: data.fullName, buyer_phone: data.phone,
+    });
     if (error) throw new Error("לא הצלחנו ליצור משחק");
     return { id, tokenA: token_a, tokenB: token_b };
   });
@@ -66,6 +74,7 @@ export const getGameState = createServerFn({ method: "POST" })
     const theirs = unpack(role === "a" ? g.answers_b : g.answers_a);
     return {
       role,
+      paid: !!g.paid,
       version,
       myName: role === "a" ? g.name_a : g.name_b,
       otherName: role === "a" ? g.name_b : g.name_a,
@@ -181,6 +190,7 @@ export const submitAnswers = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { g, role, supabaseAdmin } = await load(data.gameId, data.token);
+    if (!g.paid) throw new Error("המשחק עוד לא שולם");
     const doneCol = role === "a" ? "done_a_at" : "done_b_at";
     if (g[doneCol]) throw new Error("התשובות כבר נשלחו");
     const version = versionOf(g.answers_a, g.answers_b);

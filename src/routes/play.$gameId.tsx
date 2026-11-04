@@ -6,6 +6,7 @@ import { Bell, ChevronRight, Copy, Share2, Sparkles } from "lucide-react";
 import { z } from "zod";
 import { Brand, GhostButton, GoldButton, Shell } from "@/components/alexis";
 import { getGameState, getPersonalSummary, submitAnswers } from "@/lib/game.functions";
+import { GROW_PAYMENT_LINK } from "@/lib/grow";
 import type { PersonalSummary } from "@/lib/summary";
 import {
   SKIPPED,
@@ -59,7 +60,8 @@ function Play() {
   const query = useQuery({
     queryKey: ["game", gameId, token],
     queryFn: () => fetchState({ data: { gameId, token } }),
-    refetchInterval: (q) => (q.state.data?.myDone && !q.state.data?.results ? 5000 : false),
+    refetchInterval: (q) =>
+      q.state.data && !q.state.data.paid ? 2000 : q.state.data?.myDone && !q.state.data?.results ? 5000 : false,
     refetchIntervalInBackground: true,
     retry: false,
   });
@@ -81,6 +83,25 @@ function Play() {
     );
 
   const s = query.data;
+  if (!s.paid)
+    return (
+      <Shell className="justify-center text-center">
+        <Brand />
+        <div className="animate-rise space-y-6">
+          <h1 className="font-display text-3xl">מחכים לאישור מגרואו…</h1>
+          <p className="text-lg text-muted-foreground">
+            {s.role === "a"
+              ? "משלמים 9 ש״ח בחלון של גרואו. כתבו שם את אותו מספר טלפון. המשחק ייפתח כאן לבד אחרי האישור."
+              : "המשחק ייפתח אחרי שהצד השני ישלם."}
+          </p>
+          {s.role === "a" && (
+            <a href={GROW_PAYMENT_LINK} target="_blank" rel="noopener noreferrer" className="block text-gold underline">
+              לפתוח שוב את דף התשלום
+            </a>
+          )}
+        </div>
+      </Shell>
+    );
   if (s.results && otherDoneNotice.show)
     return (
       <Shell className="justify-center text-center">

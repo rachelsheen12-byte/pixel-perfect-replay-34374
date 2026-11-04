@@ -18,12 +18,17 @@ export type Database = {
         Row: {
           answers_a: Json | null
           answers_b: Json | null
+          buyer_name: string | null
+          buyer_phone: string | null
           created_at: string
           done_a_at: string | null
           done_b_at: string | null
+          grow_transaction_id: string | null
           id: string
           name_a: string
           name_b: string
+          paid: boolean
+          paid_at: string | null
           summary_a: Json | null
           summary_b: Json | null
           token_a: string
@@ -32,12 +37,17 @@ export type Database = {
         Insert: {
           answers_a?: Json | null
           answers_b?: Json | null
+          buyer_name?: string | null
+          buyer_phone?: string | null
           created_at?: string
           done_a_at?: string | null
           done_b_at?: string | null
+          grow_transaction_id?: string | null
           id: string
           name_a: string
           name_b: string
+          paid?: boolean
+          paid_at?: string | null
           summary_a?: Json | null
           summary_b?: Json | null
           token_a: string
@@ -46,12 +56,17 @@ export type Database = {
         Update: {
           answers_a?: Json | null
           answers_b?: Json | null
+          buyer_name?: string | null
+          buyer_phone?: string | null
           created_at?: string
           done_a_at?: string | null
           done_b_at?: string | null
+          grow_transaction_id?: string | null
           id?: string
           name_a?: string
           name_b?: string
+          paid?: boolean
+          paid_at?: string | null
           summary_a?: Json | null
           summary_b?: Json | null
           token_a?: string

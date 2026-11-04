@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PlayGameIdRouteImport } from './routes/play.$gameId'
+import { Route as ApiPublicGrowWebhookRouteImport } from './routes/api/public/grow-webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -22,31 +23,40 @@ const PlayGameIdRoute = PlayGameIdRouteImport.update({
   path: '/play/$gameId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicGrowWebhookRoute = ApiPublicGrowWebhookRouteImport.update({
+  id: '/api/public/grow-webhook',
+  path: '/api/public/grow-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/play/$gameId': typeof PlayGameIdRoute
+  '/api/public/grow-webhook': typeof ApiPublicGrowWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/play/$gameId': typeof PlayGameIdRoute
+  '/api/public/grow-webhook': typeof ApiPublicGrowWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/play/$gameId': typeof PlayGameIdRoute
+  '/api/public/grow-webhook': typeof ApiPublicGrowWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/play/$gameId'
+  fullPaths: '/' | '/play/$gameId' | '/api/public/grow-webhook'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/play/$gameId'
-  id: '__root__' | '/' | '/play/$gameId'
+  to: '/' | '/play/$gameId' | '/api/public/grow-webhook'
+  id: '__root__' | '/' | '/play/$gameId' | '/api/public/grow-webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PlayGameIdRoute: typeof PlayGameIdRoute
+  ApiPublicGrowWebhookRoute: typeof ApiPublicGrowWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -65,12 +75,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlayGameIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/grow-webhook': {
+      id: '/api/public/grow-webhook'
+      path: '/api/public/grow-webhook'
+      fullPath: '/api/public/grow-webhook'
+      preLoaderRoute: typeof ApiPublicGrowWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PlayGameIdRoute: PlayGameIdRoute,
+  ApiPublicGrowWebhookRoute: ApiPublicGrowWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
