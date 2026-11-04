@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bell, ChevronRight, Copy, Share2, Sparkles } from "lucide-react";
 import { z } from "zod";
-import { AlexisSays, Brand, GhostButton, GoldButton, Shell } from "@/components/alexis";
+import { Brand, GhostButton, GoldButton, Shell } from "@/components/alexis";
 import { getGameState, getPersonalSummary, submitAnswers } from "@/lib/game.functions";
 import type { PersonalSummary } from "@/lib/summary";
 import {
@@ -284,11 +284,6 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
           <p className="text-center font-display text-2xl">
             {state.myName}, <span className="text-gold">{state.otherName}</span> הזמין/ה אותך לשחק
           </p>
-          <AlexisSays>
-            ברוכים הבאים למשחק שלי. עוד לא נפגשתם וכבר אני נכנסת לכם לעניינים.{" "}
-            {set.id === "legacy" ? "בשלושים ושמונה" : "בעשרים וחמש"} השאלות הבאות נגלה אם יש פה
-            משהו ששווה פגישה. כל אחד עונה לבד ובלי להציץ. יאללה מתחילים.
-          </AlexisSays>
           <GoldButton onClick={() => setPre(null)}>מתחילים</GoldButton>
         </div>
       </Shell>
@@ -327,7 +322,6 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
             <div className="text-sm tracking-[0.3em] text-gold">{set.unit} {r.number} מתוך {ROUNDS.length}</div>
             <h2 className="mt-3 font-display text-4xl font-bold">{r.title}</h2>
           </div>
-          {r.intro && <AlexisSays>{r.intro}</AlexisSays>}
           <GoldButton onClick={next}>יאללה</GoldButton>
         </div>
       </Shell>
@@ -489,7 +483,6 @@ function Results({
   gameId: string;
   token: string;
 }) {
-  const [open, setOpen] = useState(false);
   const items = useMemo(() => compare(mine, theirs, set), [mine, theirs, set]);
   const legacy = set.id === "legacy";
   // The 38-question set ended with "do we want to meet?"; the current set has no such question.
@@ -497,55 +490,38 @@ function Results({
   const hidden = legacy ? roundSummary(items, 6) : { total: 0, similar: 0, gaps: 0, close: 0 };
   const privateQs = set.questions.map((q, i) => ({ q, i })).filter((x) => x.q.private);
 
-  if (!open)
-    return (
-      <Shell>
-        <Brand />
-        <div className="animate-rise space-y-6">
-          <AlexisSays>
-            טוב, שניכם סיימתם ועכשיו מגיע החלק שבשבילו באתם. אני לא הולכת להחליט בשבילכם אם לצאת לדייט, אבל אני בהחלט
-            הולכת להראות לכם איפה אתם חושבים אותו דבר ואיפה כדאי לעצור לשיחה לפני שקובעים.
-          </AlexisSays>
-          <GoldButton onClick={() => setOpen(true)}>לתוצאות</GoldButton>
-        </div>
-      </Shell>
-    );
+  const counts = BUCKETS.map((b) => ({ ...b, n: items.filter((x) => x.bucket === b.id).length }));
 
   return (
     <Shell>
       <Brand />
-      <h1 className="animate-rise mb-8 text-center font-display text-4xl">
-        {me} <span className="text-gold">&</span> {other}
-      </h1>
-      <div className="space-y-10">
-        {[...BUCKETS].reverse().map((b) => {
-          const list = items.filter((x) => x.bucket === b.id);
+      <h1 className="animate-rise text-center font-display text-3xl font-bold">מה {other} ענה/תה</h1>
+      <p className="mb-6 mt-2 text-center text-sm text-muted-foreground">כל שאלה, והתשובה של {other} מול התשובה שלך.</p>
+
+      <div className="mb-8 grid grid-cols-3 gap-2 text-center">
+        {counts.map((b) => (
+          <div key={b.id} className={cn("glass rounded-xl border-t-4 p-3", b.tone)}>
+            <div className="font-display text-3xl">{b.n}</div>
+            <div className="mt-1 text-xs leading-tight text-foreground">{b.title}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="space-y-3">
+        {items.map((x, n) => {
+          const b = BUCKETS.find((bb) => bb.id === x.bucket)!;
           return (
-            <section key={b.id} className="animate-rise space-y-3">
-              <div className={cn("border-r-4 pr-3", b.tone)}>
-                <h2 className="font-display text-2xl font-bold">{b.title}</h2>
-                <p className="text-sm text-muted-foreground">{b.sub}</p>
+            <div key={x.question.id} className={cn("glass animate-rise rounded-xl border-r-4 p-4", b.tone)}>
+              <div className="text-xs text-muted-foreground">שאלה {n + 1} · {x.question.topic}</div>
+              <div className="mt-1 font-medium text-foreground">{x.question.text}</div>
+              <div className="mt-3 rounded-lg bg-gold/10 p-3">
+                <div className="text-xs text-gold">{other} ענה/תה:</div>
+                <div className="mt-0.5 text-base font-semibold text-foreground">{answerText(x.question, x.b)}</div>
               </div>
-              {list.length === 0 ? (
-                <p className="text-sm text-muted-foreground">אין כאן נושאים.</p>
-              ) : (
-                list.map((x) => (
-                  <div key={x.question.id} className="glass rounded-xl p-4">
-                    <div className="font-medium">{x.question.topic}</div>
-                    <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
-                      <div>
-                        <div className="text-xs text-muted-foreground">{me}</div>
-                        <div>{answerText(x.question, x.a)}</div>
-                      </div>
-                      <div>
-                        <div className="text-xs text-muted-foreground">{other}</div>
-                        <div>{answerText(x.question, x.b)}</div>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              )}
-            </section>
+              <div className="mt-2 px-3 text-sm text-muted-foreground">
+                התשובה שלך: <span className="text-foreground">{answerText(x.question, x.a)}</span>
+              </div>
+            </div>
           );
         })}
       </div>
@@ -607,11 +583,6 @@ function Results({
       )}
 
       <div className="space-y-6 pb-10">
-        <AlexisSays>
-          אז מה למדנו? אני לא יכולה להגיד לכם אם תתאהבו, כי אפילו אני עוד לא קיבלתי את הכוח הזה. אבל עכשיו אתם יודעים
-          קצת יותר עם מי אתם עומדים להיפגש. ואם שניכם עדיין רוצים את הדייט – לכו להיפגש. את השאר כבר אי אפשר לעשות דרך
-          המסך.
-        </AlexisSays>
         <a href="/" className="block text-center text-gold underline underline-offset-4">משחק חדש</a>
       </div>
     </Shell>

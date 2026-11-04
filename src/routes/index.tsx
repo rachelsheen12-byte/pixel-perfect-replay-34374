@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { AlexisSays, Brand, GoldButton, Shell } from "@/components/alexis";
+import { Brand, GoldButton, Shell } from "@/components/alexis";
 import { createGame } from "@/lib/game.functions";
 
 export const Route = createFileRoute("/")({
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const [step, setStep] = useState<"home" | "video" | "names">("home");
+  const [step, setStep] = useState<"home" | "names">("home");
   const [nameA, setNameA] = useState("");
   const [nameB, setNameB] = useState("");
   const [busy, setBusy] = useState(false);
@@ -64,21 +64,7 @@ function Index() {
             ))}
           </div>
           <p className="text-sm text-muted-foreground">ותוצאה אחת שתיתן לכם קצת יותר מידע לפני שאתם קובעים.</p>
-          <GoldButton onClick={() => setStep("video")}>בואו נגלה אם שווה להיפגש</GoldButton>
-        </div>
-      </Shell>
-    );
-
-  if (step === "video")
-    return (
-      <Shell>
-        <Brand />
-        <div className="animate-rise space-y-6">
-          <AlexisSays>
-            ברוכים הבאים למשחק שלי. עוד לא נפגשתם וכבר אני נכנסת לכם לעניינים. בעשרים וחמש השאלות הבאות נגלה אם יש פה
-            משהו ששווה פגישה, או שכדאי לגלות את הפערים לפני שמזמינים שולחן. כל אחד עונה לבד ובלי להציץ. יאללה מתחילים.
-          </AlexisSays>
-          <GoldButton onClick={() => setStep("names")}>מתחילים</GoldButton>
+          <GoldButton onClick={() => setStep("names")}>בואו נגלה אם שווה להיפגש</GoldButton>
         </div>
       </Shell>
     );
