@@ -80,6 +80,77 @@ export type Database = {
         }
         Relationships: []
       }
+      quiz_responses: {
+        Row: {
+          answers: Json
+          created_at: string
+          id: string
+          owner_id: string
+          quiz_id: string
+          responder_name: string
+          score: number
+          seen: boolean
+          summary: Json | null
+        }
+        Insert: {
+          answers: Json
+          created_at?: string
+          id?: string
+          owner_id: string
+          quiz_id: string
+          responder_name: string
+          score: number
+          seen?: boolean
+          summary?: Json | null
+        }
+        Update: {
+          answers?: Json
+          created_at?: string
+          id?: string
+          owner_id?: string
+          quiz_id?: string
+          responder_name?: string
+          score?: number
+          seen?: boolean
+          summary?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quiz_responses_quiz_id_fkey"
+            columns: ["quiz_id"]
+            isOneToOne: false
+            referencedRelation: "quizzes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quizzes: {
+        Row: {
+          answers: Json
+          created_at: string
+          id: string
+          name: string
+          owner_id: string
+          slug: string
+        }
+        Insert: {
+          answers: Json
+          created_at?: string
+          id?: string
+          name: string
+          owner_id: string
+          slug: string
+        }
+        Update: {
+          answers?: Json
+          created_at?: string
+          id?: string
+          name?: string
+          owner_id?: string
+          slug?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

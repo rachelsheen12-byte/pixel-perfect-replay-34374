@@ -29,6 +29,13 @@
       "when": 1793897851227,
       "tag": "0003_add_game_feedback",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793901954118,
+      "tag": "0004_personal_quizzes",
+      "breakpoints": true
     }
   ]
 }
