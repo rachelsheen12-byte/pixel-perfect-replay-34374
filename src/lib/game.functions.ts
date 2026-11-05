@@ -214,6 +214,17 @@ export const submitAnswers = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** How many games have been played (both sides finished). */
+export const getUsageCount = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { count } = await supabaseAdmin
+    .from("games")
+    .select("id", { count: "exact", head: true })
+    .not("done_a_at", "is", null)
+    .not("done_b_at", "is", null);
+  return { count: count ?? 0 };
+});
+
 export const sendFeedback = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     access.extend({ stars: z.number().int().min(1).max(5), text: z.string().trim().max(1000).optional() }).parse(d),

@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Brand, GoldButton, Shell } from "@/components/alexis";
 import { createGame } from "@/lib/game.functions";
 import { QUESTIONS, ROUNDS } from "@/lib/questions";
-import { GROW_PAYMENT_LINK, PRICE_ILS } from "@/lib/grow";
+import { GROW_PAYMENT_LINK } from "@/lib/grow";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -94,11 +94,11 @@ function Index() {
         <Field label="מה השם של האדם שאיתו את/ה משחק/ת?" value={nameB} onChange={setNameB} />
         <Field label="קוד (לא חובה)" value={code} onChange={setCode} />
         {err && <p className="text-sm text-destructive">{err}</p>}
-        <GoldButton type="submit" disabled={busy || !nameA.trim() || !nameB.trim()}>
-          {busy ? "פותחים תשלום…" : `לתשלום ${PRICE_ILS} ש״ח`}
+        <GoldButton type="submit" disabled={busy || !nameA.trim() || !nameB.trim() || code.trim() !== "1234"}>
+          {busy ? "פותחים…" : "כניסה למשחק"}
         </GoldButton>
-        <p className="text-center text-xs text-muted-foreground">
-          התשלום מאובטח דרך Grow.
+        <p className="text-center text-sm text-muted-foreground">
+          המשחק בהרצה: כניסה בקוד בלבד
         </p>
       </form>
     </Shell>

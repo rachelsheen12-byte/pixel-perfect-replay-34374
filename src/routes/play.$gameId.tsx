@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Bell, ChevronRight, Copy, Share2, Sparkles } from "lucide-react";
 import { z } from "zod";
 import { Brand, GhostButton, GoldButton, Shell } from "@/components/alexis";
-import { getGameState, getPersonalSummary, sendFeedback, submitAnswers } from "@/lib/game.functions";
+import { getGameState, getPersonalSummary, getUsageCount, sendFeedback, submitAnswers } from "@/lib/game.functions";
 import { GROW_PAYMENT_LINK } from "@/lib/grow";
 import type { PersonalSummary } from "@/lib/summary";
 import {
@@ -727,11 +727,22 @@ function FeedbackCard({ gameId, token, sent }: { gameId: string; token: string; 
   const [done, setDone] = useState(sent);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const usage = useServerFn(getUsageCount);
+  const { data: used } = useQuery({ queryKey: ["usage-count"], queryFn: () => usage() });
+  const usedLine = used ? (
+    <p className="text-sm text-muted-foreground">כבר {used.count.toLocaleString("he-IL")} זוגות שיחקו במשחק</p>
+  ) : null;
   if (done)
-    return <div className="glass mt-10 rounded-2xl p-6 text-center font-display text-xl">תודה על חוות הדעת!</div>;
+    return (
+      <div className="glass mt-10 space-y-2 rounded-2xl p-6 text-center">
+        <p className="font-display text-xl">תודה על חוות הדעת!</p>
+        {usedLine}
+      </div>
+    );
   return (
     <section className="glass mt-10 space-y-4 rounded-2xl p-6 text-center">
       <h2 className="font-display text-2xl">איך היה המשחק?</h2>
+      {usedLine}
       <div className="flex justify-center gap-2" dir="ltr">
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" aria-label={`${n} כוכבים`} onClick={() => setStars(n)}
