@@ -23,6 +23,8 @@ export type Database = {
           created_at: string
           done_a_at: string | null
           done_b_at: string | null
+          feedback_a: Json | null
+          feedback_b: Json | null
           grow_transaction_id: string | null
           id: string
           name_a: string
@@ -42,6 +44,8 @@ export type Database = {
           created_at?: string
           done_a_at?: string | null
           done_b_at?: string | null
+          feedback_a?: Json | null
+          feedback_b?: Json | null
           grow_transaction_id?: string | null
           id: string
           name_a: string
@@ -61,6 +65,8 @@ export type Database = {
           created_at?: string
           done_a_at?: string | null
           done_b_at?: string | null
+          feedback_a?: Json | null
+          feedback_b?: Json | null
           grow_transaction_id?: string | null
           id?: string
           name_a?: string

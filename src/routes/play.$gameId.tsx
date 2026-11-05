@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Bell, ChevronRight, Copy, Share2, Sparkles } from "lucide-react";
 import { z } from "zod";
 import { Brand, GhostButton, GoldButton, Shell } from "@/components/alexis";
-import { getGameState, getPersonalSummary, submitAnswers } from "@/lib/game.functions";
+import { getGameState, getPersonalSummary, sendFeedback, submitAnswers } from "@/lib/game.functions";
 import { GROW_PAYMENT_LINK } from "@/lib/grow";
 import type { PersonalSummary } from "@/lib/summary";
 import {
@@ -124,6 +124,9 @@ function Play() {
         mine={s.results.mine}
         theirs={s.results.theirs}
         myShare={s.results.myShare}
+        myTop={s.results.myTop}
+        theirTop={s.results.theirTop}
+        feedbackSent={s.feedbackSent}
         set={getSet(s.version)}
         gameId={gameId}
         token={token}
@@ -254,6 +257,7 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
   const STEPS = useMemo(() => buildSteps(set.rounds), [set]);
   const [answers, setAnswers] = useState<(Answer | null)[]>(() => Array(TOTAL).fill(null));
   const [shareHealth, setShareHealth] = useState(false);
+  const [top, setTop] = useState<number[]>([]);
   const [step, setStep] = useState(0);
   const [pre, setPre] = useState<"invite" | "welcome" | null>(state.role === "a" ? "invite" : "welcome");
   const [hydrated, setHydrated] = useState(false);
@@ -433,6 +437,8 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
   // review
   const missing = answers.findIndex((a) => a === null);
   const hasPrivate = QUESTIONS.some((qq, i) => qq.private && isUsable(qq, answers[i]));
+  const needTop = set.id === "v2";
+  const topChoices = QUESTIONS.filter((qq) => !qq.private);
   return (
     <Shell>
       {header}
@@ -443,6 +449,32 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
           <button onClick={() => setStep(STEPS.findIndex((s) => s.type === "q" && s.i === missing))} className="text-gold underline">
             חסרה תשובה לשאלה {missing + 1} – לחצו לחזרה
           </button>
+        )}
+        {needTop && (
+          <div className="glass space-y-3 rounded-xl p-4 text-right">
+            <div className="font-display text-xl">מה הכי חשוב לך? בחר/י 3 נושאים</div>
+            <p className="text-sm text-muted-foreground">הסיכום האישי ישים דגש על הנושאים האלה. ({top.length}/3)</p>
+            <div className="flex flex-wrap gap-2">
+              {topChoices.map((qq) => {
+                const on = top.includes(qq.id);
+                return (
+                  <button
+                    key={qq.id}
+                    type="button"
+                    aria-pressed={on}
+                    disabled={!on && top.length >= 3}
+                    onClick={() => setTop((t) => (on ? t.filter((x) => x !== qq.id) : [...t, qq.id]))}
+                    className={cn(
+                      "rounded-full border px-3 py-1.5 text-sm transition disabled:opacity-40",
+                      on ? "border-gold bg-gold/20 text-gold" : "border-border text-foreground",
+                    )}
+                  >
+                    {on && "★ "}{qq.topic}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         )}
         {hasPrivate && (
           <label className="glass flex items-start gap-3 rounded-xl p-4 text-right">
@@ -460,12 +492,12 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
         )}
         {err && <p className="text-destructive">{err}</p>}
         <GoldButton
-          disabled={missing >= 0 || sending}
+          disabled={missing >= 0 || sending || (needTop && top.length !== 3)}
           onClick={async () => {
             setSending(true);
             setErr("");
             try {
-              await submit({ data: { gameId, token, answers: answers as Answer[], shareHealth: hasPrivate && shareHealth } });
+              await submit({ data: { gameId, token, answers: answers as Answer[], shareHealth: hasPrivate && shareHealth, top: needTop ? top : undefined } });
               localStorage.removeItem(key);
               onDone();
             } catch {
@@ -493,10 +525,16 @@ function Results({
   mine,
   theirs,
   myShare,
+  myTop,
+  theirTop,
+  feedbackSent,
   set,
   gameId,
   token,
 }: {
+  myTop: number[];
+  theirTop: number[];
+  feedbackSent: boolean;
   me: string;
   other: string;
   mine: Answer[];
@@ -521,6 +559,18 @@ function Results({
       <h1 className="animate-rise text-center font-display text-3xl font-bold">מה {other} ענה/תה</h1>
       <p className="mb-6 mt-2 text-center text-sm text-muted-foreground">כל שאלה, והתשובה של {other} מול התשובה שלך.</p>
 
+      {(myTop.length > 0 || theirTop.length > 0) && (
+        <div className="mb-6 grid grid-cols-2 gap-2 text-sm">
+          {[[`הכי חשוב לך`, myTop], [`הכי חשוב ל${other}`, theirTop]].map(([label, ids]) => (
+            <div key={label as string} className="glass rounded-xl p-3">
+              <div className="mb-1 text-xs text-gold">★ {label as string}</div>
+              {(ids as number[]).length === 0 ? <div className="text-muted-foreground">לא נבחר</div> :
+                (ids as number[]).map((id) => <div key={id}>{set.questions.find((q) => q.id === id)?.topic}</div>)}
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="mb-8 grid grid-cols-3 gap-2 text-center">
         {counts.map((b) => (
           <div key={b.id} className={cn("glass rounded-xl border-t-4 p-3", b.tone)}>
@@ -535,7 +585,11 @@ function Results({
           const b = BUCKETS.find((bb) => bb.id === x.bucket)!;
           return (
             <div key={x.question.id} className={cn("glass animate-rise rounded-xl border-r-4 p-4", b.tone)}>
-              <div className="text-xs text-muted-foreground">שאלה {n + 1} · {x.question.topic}</div>
+              <div className="text-xs text-muted-foreground">
+                שאלה {n + 1} · {x.question.topic}
+                {myTop.includes(x.question.id) && <span className="text-gold"> · ★ חשוב לך</span>}
+                {theirTop.includes(x.question.id) && <span className="text-gold"> · ★ חשוב ל{other}</span>}
+              </div>
               <div className="mt-1 font-medium text-foreground">{x.question.text}</div>
               <div className="mt-3 rounded-lg bg-gold/10 p-3">
                 <div className="text-xs text-gold">{other} ענה/תה:</div>
@@ -596,6 +650,7 @@ function Results({
       )}
 
       <PersonalSummaryCard gameId={gameId} token={token} other={other} />
+      <FeedbackCard gameId={gameId} token={token} sent={feedbackSent} />
 
       {end && (
         <div className="glass my-10 rounded-2xl p-6 text-center font-display text-2xl leading-snug">
@@ -660,6 +715,40 @@ function PersonalSummaryCard({ gameId, token, other }: { gameId: string; token: 
         </GoldButton>
       )}
       {error && <p className="text-center text-sm text-muted-foreground">{error}</p>}
+    </section>
+  );
+}
+
+/** Asks each player what they thought of the game. */
+function FeedbackCard({ gameId, token, sent }: { gameId: string; token: string; sent: boolean }) {
+  const send = useServerFn(sendFeedback);
+  const [stars, setStars] = useState(0);
+  const [text, setText] = useState("");
+  const [done, setDone] = useState(sent);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  if (done)
+    return <div className="glass mt-10 rounded-2xl p-6 text-center font-display text-xl">תודה על חוות הדעת!</div>;
+  return (
+    <section className="glass mt-10 space-y-4 rounded-2xl p-6 text-center">
+      <h2 className="font-display text-2xl">איך היה המשחק?</h2>
+      <div className="flex justify-center gap-2" dir="ltr">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} type="button" aria-label={`${n} כוכבים`} onClick={() => setStars(n)}
+            className={cn("text-4xl transition", n <= stars ? "text-gold" : "text-muted-foreground/40")}>
+            ★
+          </button>
+        ))}
+      </div>
+      <textarea value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} rows={3}
+        placeholder="מה אהבת? מה כדאי לשפר? (לא חובה)"
+        className="glass w-full rounded-xl px-4 py-3 text-foreground outline-none focus:ring-2 focus:ring-ring" />
+      {err && <p className="text-sm text-destructive">{err}</p>}
+      <GoldButton disabled={!stars || busy} onClick={async () => {
+        setBusy(true); setErr("");
+        try { await send({ data: { gameId, token, stars, text } }); setDone(true); }
+        catch { setErr("השליחה נכשלה, נסו שוב"); setBusy(false); }
+      }}>{busy ? "שולחים…" : "שליחת חוות דעת"}</GoldButton>
     </section>
   );
 }

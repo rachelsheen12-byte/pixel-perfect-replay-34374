@@ -3,17 +3,20 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Brand, GoldButton, Shell } from "@/components/alexis";
 import { createGame } from "@/lib/game.functions";
+import { QUESTIONS, ROUNDS } from "@/lib/questions";
 import { GROW_PAYMENT_LINK, PRICE_ILS } from "@/lib/grow";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "לפני הדייט – בואו נדבר תכל׳ס" },
-      { name: "description", content: "30 שאלות שיעזרו לנו לגלות אם אנחנו מתאימים, עוד לפני שנפגשים." },
+      { name: "description", content: `${QUESTIONS.length} שאלות שיעזרו לנו לגלות אם אנחנו מתאימים, עוד לפני שנפגשים.` },
       { property: "og:title", content: "לפני הדייט – בואו נדבר תכל׳ס" },
-      { property: "og:description", content: "30 שאלות שיעזרו לנו לגלות אם אנחנו מתאימים." },
+      { property: "og:description", content: `${QUESTIONS.length} שאלות שיעזרו לנו לגלות אם אנחנו מתאימים.` },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "לפני הדייט – בואו נדבר תכל׳ס" },
+      { name: "twitter:description", content: `${QUESTIONS.length} שאלות שיעזרו לנו לגלות אם אנחנו מתאימים.` },
     ],
   }),
   component: Index,
@@ -57,14 +60,14 @@ function Index() {
             <br />
             בואו נדבר תכל׳ס
           </h1>
-          <p className="font-display text-xl">30 שאלות שיעזרו לנו לגלות אם אנחנו מתאימים.</p>
+          <p className="font-display text-xl">{QUESTIONS.length} שאלות שיעזרו לנו לגלות אם אנחנו מתאימים.</p>
           <p className="text-lg leading-relaxed text-muted-foreground">
             עוד לא נפגשתם? מצוין.
             <br />
             לפני שאתם משקיעים ערב שלם בדייט, בואו נגלה אם אתם בכלל מחפשים את אותו הדבר.
           </p>
           <div className="grid grid-cols-3 gap-2 font-display">
-            {[["25", "שאלות"], ["5", "פרקים"], ["2", "אנשים"]].map(([n, l]) => (
+            {[[String(QUESTIONS.length), "שאלות"], [String(ROUNDS.length), "פרקים"], ["2", "אנשים"]].map(([n, l]) => (
               <div key={l} className="glass rounded-xl py-4">
                 <div className="text-3xl text-gold">{n}</div>
                 <div className="text-sm text-muted-foreground">{l}</div>

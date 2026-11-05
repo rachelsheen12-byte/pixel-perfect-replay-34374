@@ -4,7 +4,7 @@ import { NOT_SHARED, getSet, validAnswers, type Answer } from "@/lib/questions";
 import { sharedItems, type PersonalSummary } from "@/lib/summary";
 
 /** Old games keep a plain answer array (38-question set); new games store { v: 2, answers, shareHealth }. */
-type Stored = number[] | { v: 2; answers: Answer[]; shareHealth: boolean } | null;
+type Stored = number[] | { v: 2; answers: Answer[]; shareHealth: boolean; top?: number[] } | null;
 
 function versionOf(...stored: unknown[]) {
   return stored.some((x) => Array.isArray(x)) ? ("legacy" as const) : ("v2" as const);
@@ -12,8 +12,8 @@ function versionOf(...stored: unknown[]) {
 
 function unpack(x: unknown) {
   const s = x as Stored;
-  if (Array.isArray(s)) return { answers: s as Answer[], shareHealth: true };
-  return { answers: s?.answers ?? [], shareHealth: !!s?.shareHealth };
+  if (Array.isArray(s)) return { answers: s as Answer[], shareHealth: true, top: [] as number[] };
+  return { answers: s?.answers ?? [], shareHealth: !!s?.shareHealth, top: (s?.top ?? []).slice(0, 3) };
 }
 
 /** The other side's health/emotional answers leave the server only if they agreed to share them. */
@@ -82,12 +82,15 @@ export const getGameState = createServerFn({ method: "POST" })
       inviteToken: role === "a" ? g.token_b : null,
       myDone: role === "a" ? !!g.done_a_at : !!g.done_b_at,
       otherDone: role === "a" ? !!g.done_b_at : !!g.done_a_at,
+      feedbackSent: !!(role === "a" ? g.feedback_a : g.feedback_b),
       results: bothDone
         ? {
             mine: mine.answers,
             theirs: hidePrivate(theirs.answers, theirs.shareHealth, version),
             myShare: mine.shareHealth,
             theirShare: theirs.shareHealth,
+            myTop: mine.top,
+            theirTop: theirs.top,
           }
         : null,
     };
@@ -119,6 +122,9 @@ export const getPersonalSummary = createServerFn({ method: "POST" })
     const lines = items
       .map((x) => `- ${x.topic} (${x.question}): ${me}: ${x.mine} | ${other}: ${x.theirs} [${x.bucket}]`)
       .join("\n");
+    const qs = getSet(version).questions;
+    const topOf = (ids: number[]) => ids.map((id) => qs.find((q) => q.id === id)?.topic).filter(Boolean).join(", ") || "לא נבחר";
+    const priorities = `3 הדברים הכי חשובים ל${me}: ${topOf(mine.top)}\n3 הדברים הכי חשובים ל${other}: ${topOf(theirs.top)}`;
 
     const { generateResponse, GatewayError } = await import("@lovable.dev/ai-gateway");
     try {
@@ -134,7 +140,8 @@ export const getPersonalSummary = createServerFn({ method: "POST" })
             content:
               `כתבי סיכום אישי ל${me} על ההתאמה עם ${other}.\n` +
               `matches: 3 עד 5 נקודות התאמה קצרות (משפט אחד כל אחת).\n` +
-              `questions: 3 עד 5 שאלות המשך פתוחות ש${me} יכול/ה לשאול את ${other} בשיחה או בדייט, בעיקר על פערים ונושאים לשיחה.\n\n` +
+              `questions: 3 עד 5 שאלות המשך פתוחות ש${me} יכול/ה לשאול את ${other} בשיחה או בדייט, בעיקר על פערים ונושאים לשיחה.\n` +
+              `שימי דגש מיוחד על הנושאים ששניהם סימנו כהכי חשובים: פתחי בהם, ציייני אם יש התאמה או פער בהם, והקדישי להם שאלות המשך.\n${priorities}\n\n` +
               `התשובות:\n${lines}`,
           },
         ],
@@ -186,6 +193,7 @@ export const submitAnswers = createServerFn({ method: "POST" })
       .extend({
         answers: z.array(z.union([z.number().int(), z.array(z.number().int()).max(10)])).max(60),
         shareHealth: z.boolean().optional(),
+        top: z.array(z.number().int().min(1).max(60)).max(3).optional(),
       })
       .parse(d),
   )
@@ -196,12 +204,24 @@ export const submitAnswers = createServerFn({ method: "POST" })
     if (g[doneCol]) throw new Error("התשובות כבר נשלחו");
     const version = versionOf(g.answers_a, g.answers_b);
     if (!validAnswers(getSet(version), data.answers)) throw new Error("התשובות אינן תקינות");
-    const stored = version === "legacy" ? data.answers : { v: 2, answers: data.answers, shareHealth: !!data.shareHealth };
+    const stored = version === "legacy" ? data.answers : { v: 2, answers: data.answers, shareHealth: !!data.shareHealth, top: [...new Set(data.top ?? [])] };
     const patch =
       role === "a"
         ? { answers_a: stored, done_a_at: new Date().toISOString() }
         : { answers_b: stored, done_b_at: new Date().toISOString() };
     const { error } = await supabaseAdmin.from("games").update(patch).eq("id", g.id).is(doneCol, null);
+    if (error) throw new Error("השליחה נכשלה");
+    return { ok: true };
+  });
+
+export const sendFeedback = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    access.extend({ stars: z.number().int().min(1).max(5), text: z.string().trim().max(1000).optional() }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { g, role, supabaseAdmin } = await load(data.gameId, data.token);
+    const fb = { stars: data.stars, text: data.text || null, at: new Date().toISOString() };
+    const { error } = await supabaseAdmin.from("games").update(role === "a" ? { feedback_a: fb } : { feedback_b: fb }).eq("id", g.id);
     if (error) throw new Error("השליחה נכשלה");
     return { ok: true };
   });

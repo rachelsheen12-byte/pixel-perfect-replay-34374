@@ -1,0 +1,1 @@
+ALTER TABLE public.games ADD COLUMN IF NOT EXISTS feedback_a jsonb, ADD COLUMN IF NOT EXISTS feedback_b jsonb;
