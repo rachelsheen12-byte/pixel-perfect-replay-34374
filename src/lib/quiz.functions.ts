@@ -18,7 +18,7 @@ function rid(len: number) {
   return Array.from(crypto.getRandomValues(new Uint8Array(len)), (b) => chars[b % chars.length]).join("");
 }
 
-function pack(d: { answers: Answer[]; shareHealth?: boolean; top?: number[] }): Stored {
+function pack(d: { answers: Answer[]; shareHealth?: boolean | undefined; top?: number[] | undefined }): Stored {
   return { v: 2, answers: d.answers, shareHealth: !!d.shareHealth, top: [...new Set(d.top ?? [])].slice(0, 3) };
 }
 const unpack = (x: unknown) => x as Stored;
