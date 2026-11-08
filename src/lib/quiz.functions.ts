@@ -35,10 +35,9 @@ export const getMyQuiz = createServerFn({ method: "POST" })
 export const createMyQuiz = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({ name: z.string().trim().min(1).max(40), code: z.string().max(20), ...answersInput }).parse(d),
+    z.object({ name: z.string().trim().min(1).max(40), code: z.string().max(20).optional(), ...answersInput }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    if (data.code.trim() !== "1234") throw new Error("הקוד אינו נכון");
     if (!validAnswers(CURRENT_SET, data.answers)) throw new Error("התשובות אינן תקינות");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const slug = rid(8);

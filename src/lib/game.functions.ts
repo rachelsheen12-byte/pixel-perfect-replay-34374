@@ -48,7 +48,7 @@ export const createGame = createServerFn({ method: "POST" })
     const token_b = rid(24);
     const { error } = await supabaseAdmin.from("games").insert({
       id, name_a: data.nameA, name_b: data.nameB, token_a, token_b,
-      paid: data.code?.trim() === "1234", buyer_name: data.fullName || null, buyer_phone: data.phone || null,
+      paid: true, buyer_name: data.fullName || null, buyer_phone: data.phone || null,
     });
     if (error) throw new Error("לא הצלחנו ליצור משחק");
     return { id, tokenA: token_a, tokenB: token_b };

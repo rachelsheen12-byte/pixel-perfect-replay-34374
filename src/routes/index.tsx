@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Brand, GoldButton, Shell } from "@/components/alexis";
 import { createGame } from "@/lib/game.functions";
 import { QUESTIONS, ROUNDS } from "@/lib/questions";
-import { GROW_PAYMENT_LINK } from "@/lib/grow";
+
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -31,20 +31,13 @@ function Index() {
   const create = useServerFn(createGame);
   const navigate = useNavigate();
 
-  const [code, setCode] = useState("");
-
   async function start() {
     setBusy(true);
     setErr("");
-    const free = code.trim() === "1234";
-    // Open Grow inside the click so phones don't block it.
-    const growTab = free ? null : window.open(GROW_PAYMENT_LINK, "_blank");
     try {
-      const g = await create({ data: { nameA, nameB, code: code.trim() } });
-      if (!free && !growTab) window.open(GROW_PAYMENT_LINK, "_blank");
+      const g = await create({ data: { nameA, nameB } });
       navigate({ to: "/play/$gameId", params: { gameId: g.id }, search: { t: g.tokenA } });
     } catch {
-      growTab?.close();
       setErr("משהו השתבש, נסו שוב");
       setBusy(false);
     }
@@ -92,14 +85,11 @@ function Index() {
       >
         <Field label="מה השם שלך?" value={nameA} onChange={setNameA} />
         <Field label="מה השם של האדם שאיתו את/ה משחק/ת?" value={nameB} onChange={setNameB} />
-        <Field label="קוד (לא חובה)" value={code} onChange={setCode} />
         {err && <p className="text-sm text-destructive">{err}</p>}
-        <GoldButton type="submit" disabled={busy || !nameA.trim() || !nameB.trim() || code.trim() !== "1234"}>
+        <GoldButton type="submit" disabled={busy || !nameA.trim() || !nameB.trim()}>
           {busy ? "פותחים…" : "כניסה למשחק"}
         </GoldButton>
-        <p className="text-center text-sm text-muted-foreground">
-          המשחק בהרצה: כניסה בקוד בלבד
-        </p>
+        <p className="text-center text-sm text-muted-foreground">כניסה חופשית, בחינם</p>
       </form>
     </Shell>
   );
