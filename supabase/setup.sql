@@ -1,0 +1,65 @@
+-- Run once in a new Supabase project: Dashboard → SQL Editor → New query → paste → Run.
+-- Creates every table the app needs (same as drizzle/migrations, in order).
+
+-- 0000_migration.sql
+CREATE TABLE public.games (
+  id text PRIMARY KEY,
+  name_a text NOT NULL,
+  name_b text NOT NULL,
+  token_a text NOT NULL,
+  token_b text NOT NULL,
+  answers_a jsonb,
+  answers_b jsonb,
+  done_a_at timestamptz,
+  done_b_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+GRANT ALL ON public.games TO service_role;
+ALTER TABLE public.games ENABLE ROW LEVEL SECURITY;
+
+-- 0001_add_game_summaries.sql
+ALTER TABLE public.games ADD COLUMN IF NOT EXISTS summary_a jsonb, ADD COLUMN IF NOT EXISTS summary_b jsonb;
+
+-- 0002_game_payments.sql
+ALTER TABLE public.games ADD COLUMN IF NOT EXISTS paid boolean NOT NULL DEFAULT true;
+ALTER TABLE public.games ADD COLUMN IF NOT EXISTS buyer_phone text;
+ALTER TABLE public.games ADD COLUMN IF NOT EXISTS buyer_name text;
+ALTER TABLE public.games ADD COLUMN IF NOT EXISTS paid_at timestamptz;
+ALTER TABLE public.games ADD COLUMN IF NOT EXISTS grow_transaction_id text UNIQUE;
+ALTER TABLE public.games ALTER COLUMN paid SET DEFAULT false;
+
+-- 0003_add_game_feedback.sql
+ALTER TABLE public.games ADD COLUMN IF NOT EXISTS feedback_a jsonb, ADD COLUMN IF NOT EXISTS feedback_b jsonb;
+
+-- 0004_personal_quizzes.sql
+CREATE TABLE public.quizzes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id uuid NOT NULL UNIQUE,
+  slug text NOT NULL UNIQUE,
+  name text NOT NULL,
+  answers jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+GRANT SELECT ON public.quizzes TO authenticated;
+GRANT ALL ON public.quizzes TO service_role;
+ALTER TABLE public.quizzes ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "owner reads own quiz" ON public.quizzes FOR SELECT TO authenticated USING (auth.uid() = owner_id);
+
+CREATE TABLE public.quiz_responses (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  quiz_id uuid NOT NULL REFERENCES public.quizzes(id) ON DELETE CASCADE,
+  owner_id uuid NOT NULL,
+  responder_name text NOT NULL,
+  answers jsonb NOT NULL,
+  score int NOT NULL,
+  summary jsonb,
+  seen boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ON public.quiz_responses (owner_id, created_at DESC);
+GRANT SELECT, UPDATE ON public.quiz_responses TO authenticated;
+GRANT ALL ON public.quiz_responses TO service_role;
+ALTER TABLE public.quiz_responses ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "owner reads own responses" ON public.quiz_responses FOR SELECT TO authenticated USING (auth.uid() = owner_id);
+CREATE POLICY "owner marks own responses" ON public.quiz_responses FOR UPDATE TO authenticated USING (auth.uid() = owner_id) WITH CHECK (auth.uid() = owner_id);
+ALTER PUBLICATION supabase_realtime ADD TABLE public.quiz_responses;

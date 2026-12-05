@@ -126,63 +126,24 @@ export const getPersonalSummary = createServerFn({ method: "POST" })
     const topOf = (ids: number[]) => ids.map((id) => qs.find((q) => q.id === id)?.topic).filter(Boolean).join(", ") || "לא נבחר";
     const priorities = `3 הדברים הכי חשובים ל${me}: ${topOf(mine.top)}\n3 הדברים הכי חשובים ל${other}: ${topOf(theirs.top)}`;
 
-    const { generateResponse, GatewayError } = await import("@lovable.dev/ai-gateway");
+    const { generateSummary, AiError } = await import("@/lib/ai");
     try {
-      const res = await generateResponse({
-        model: "openai/gpt-6-astra",
-        instructions:
+      const summary = await generateSummary(
           "את אלקסיס, מנחה חמה ושנונה במשחק היכרות לפני דייט ראשון. כתבי בעברית פשוטה, בגוף שני, אל השחקן/ית. " +
           "השתמשי רק בתשובות שקיבלת. אל תמציאי עובדות ואל תחליטי בשבילם אם להיפגש. " +
           "התגים: common = חושבים דומה, talk = שווה לדבר, skip = פער חשוב, private = נושא אישי ששניהם בחרו לשתף (התייחסי בעדינות).",
-        input: [
-          {
-            role: "user",
-            content:
               `כתבי סיכום אישי ל${me} על ההתאמה עם ${other}.\n` +
               `matches: 3 עד 5 נקודות התאמה קצרות (משפט אחד כל אחת).\n` +
               `questions: 3 עד 5 שאלות המשך פתוחות ש${me} יכול/ה לשאול את ${other} בשיחה או בדייט, בעיקר על פערים ונושאים לשיחה.\n` +
               `שימי דגש מיוחד על הנושאים ששניהם סימנו כהכי חשובים: פתחי בהם, ציייני אם יש התאמה או פער בהם, והקדישי להם שאלות המשך.\n${priorities}\n\n` +
               `התשובות:\n${lines}`,
-          },
-        ],
-        text: {
-          format: {
-            type: "json_schema",
-            name: "personal_summary",
-            strict: true,
-            schema: {
-              type: "object",
-              additionalProperties: false,
-              required: ["matches", "questions"],
-              properties: {
-                matches: { type: "array", items: { type: "string" } },
-                questions: { type: "array", items: { type: "string" } },
-              },
-            },
-          },
-        },
-      });
-      const text = res.output
-        .flatMap((o) => (o.type === "message" ? o.content : []))
-        .map((c) => (c.type === "output_text" ? c.text : ""))
-        .join("");
-      const parsed = summaryShape.safeParse(
-        (() => {
-          try {
-            const j = JSON.parse(text);
-            return { matches: j.matches?.slice(0, 8), questions: j.questions?.slice(0, 8) };
-          } catch {
-            return null;
-          }
-        })(),
       );
-      if (!parsed.success) return { summary: null, error: "לא הצלחנו לכתוב את הסיכום. נסו שוב." };
-      await supabaseAdmin.from("games").update(role === "a" ? { summary_a: parsed.data } : { summary_b: parsed.data }).eq("id", g.id);
-      return { summary: parsed.data, error: null };
+      await supabaseAdmin.from("games").update(role === "a" ? { summary_a: summary } : { summary_b: summary }).eq("id", g.id);
+      return { summary, error: null };
     } catch (e) {
-      console.error("summary failed", e instanceof GatewayError ? { code: e.code, ids: e.ids } : e);
-      if (e instanceof GatewayError && e.httpStatus === 429) return { summary: null, error: "יש עומס כרגע. נסו שוב בעוד דקה." };
-      if (e instanceof GatewayError && e.httpStatus === 402) return { summary: null, error: "הסיכום לא זמין כרגע." };
+      console.error("summary failed", e);
+      if (e instanceof AiError && e.status === 429) return { summary: null, error: "יש עומס כרגע. נסו שוב בעוד דקה." };
+      if (e instanceof AiError && (e.status === 402 || e.status === 401 || e.status === 500)) return { summary: null, error: "הסיכום לא זמין כרגע." };
       return { summary: null, error: "לא הצלחנו לכתוב את הסיכום. נסו שוב." };
     }
   });

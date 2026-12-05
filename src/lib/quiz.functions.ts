@@ -135,37 +135,22 @@ export const getResponseSummary = createServerFn({ method: "POST" })
     const s = matchScore(mine.answers, theirs.answers);
     const lines = items.map((x) => `- ${x.topic}: ${me}: ${x.mine} | ${other}: ${x.theirs} [${x.bucket}]`).join("\n");
     const topOf = (ids: number[]) => ids.map((id) => CURRENT_SET.questions.find((x) => x.id === id)?.topic).filter(Boolean).join(", ") || "לא נבחר";
-    const { generateResponse, GatewayError } = await import("@lovable.dev/ai-gateway");
+    const { generateSummary, AiError } = await import("@/lib/ai");
     try {
-      const res = await generateResponse({
-        model: "openai/gpt-6-astra",
-        instructions:
+      const summary = await generateSummary(
           "את אלקסיס: שנונה, חדה ומצחיקה, אבל לא מעליבה. כתבי בעברית פשוטה, בגוף שני, אל " + me + ". " +
           "השתמשי רק בתשובות ובציון שקיבלת. אל תמציאי עובדות, אל תשני את הציון ואל תחליטי בשבילם אם להיפגש. " +
           "תגים: common = חושבים דומה, talk = שווה לדבר, skip = פער חשוב, private = נושא אישי ששניהם שיתפו (בעדינות).",
-        input: [{
-          role: "user",
-          content:
             `ציון ההתאמה (מחושב, לא לשנות): ${s.score}/10. הסכמות: ${s.common}, שווה לדבר: ${s.talk}, פערים: ${s.skip}.\n` +
             `matches: 3 עד 5 משפטים קצרים ושנונים על ההתאמה והפערים בין ${me} ל${other}.\n` +
             `questions: 3 עד 5 שאלות המשך ש${me} יכול/ה לשאול את ${other}.\n` +
             `הכי חשוב ל${me}: ${topOf(mine.top)}. הכי חשוב ל${other}: ${topOf(theirs.top)}. שימי עליהם דגש.\n\nהתשובות:\n${lines}`,
-        }],
-        text: { format: { type: "json_schema", name: "summary", strict: true, schema: {
-          type: "object", additionalProperties: false, required: ["matches", "questions"],
-          properties: { matches: { type: "array", items: { type: "string" } }, questions: { type: "array", items: { type: "string" } } },
-        } } },
-      });
-      const text = res.output.flatMap((o) => (o.type === "message" ? o.content : [])).map((c) => (c.type === "output_text" ? c.text : "")).join("");
-      let j: { matches?: string[]; questions?: string[] } = {};
-      try { j = JSON.parse(text); } catch {}
-      const parsed = summaryShape.safeParse({ matches: j.matches?.slice(0, 8), questions: j.questions?.slice(0, 8) });
-      if (!parsed.success) return { summary: null, error: "לא הצלחנו לכתוב את הסיכום. נסו שוב." };
-      await context.supabase.from("quiz_responses").update({ summary: parsed.data }).eq("id", r.id);
-      return { summary: parsed.data, error: null };
+      );
+      await context.supabase.from("quiz_responses").update({ summary }).eq("id", r.id);
+      return { summary, error: null };
     } catch (e) {
-      console.error("summary failed", e instanceof GatewayError ? { code: e.code } : e);
-      if (e instanceof GatewayError && e.httpStatus === 429) return { summary: null, error: "יש עומס כרגע. נסו שוב בעוד דקה." };
+      console.error("summary failed", e);
+      if (e instanceof AiError && e.status === 429) return { summary: null, error: "יש עומס כרגע. נסו שוב בעוד דקה." };
       return { summary: null, error: "לא הצלחנו לכתוב את הסיכום. נסו שוב." };
     }
   });

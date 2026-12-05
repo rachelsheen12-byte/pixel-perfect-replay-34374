@@ -1,26 +1,42 @@
 # לפני הדייט
 
-Implement exactly the screenshot and nothing else
+The app runs on **Vercel**, with its database on **Supabase** and AI summaries from **Claude** (Anthropic API).
 
-This project was built with [Lovable](https://lovable.dev).
+## הקמה (פעם אחת)
 
-**Live app**: https://pixel-perfect-replay-34374.lovable.app
+### 1. Supabase
+1. נכנסים ל-[supabase.com](https://supabase.com) ← **New project**.
+2. בפרויקט: **SQL Editor** ← **New query** ← מדביקים את כל התוכן של `supabase/setup.sql` ← **Run**.
+3. **Project Settings → API Keys** (או כפתור **Connect**): מעתיקים את
+   - Project URL
+   - Publishable / anon key
+   - Secret / service_role key (סודי!)
 
-## Build with Lovable
+### 2. Claude
+ב-[console.anthropic.com](https://console.anthropic.com) ← **API Keys** ← **Create Key**. צריך להוסיף אמצעי תשלום / קרדיט בחשבון.
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/b965c135-313a-462b-9f40-f650c8b65d74).
+### 3. Vercel
+**Project → Settings → Environment Variables** ומוסיפים (Production + Preview):
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+| Name | Value |
+|---|---|
+| `VITE_SUPABASE_URL` | Project URL |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Publishable / anon key |
+| `SUPABASE_URL` | Project URL |
+| `SUPABASE_PUBLISHABLE_KEY` | Publishable / anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Secret / service_role key |
+| `ANTHROPIC_API_KEY` | מפתח Claude |
+| `GROW_WEBHOOK_KEY`, `GROW_WEBHOOK_TOKEN` | רק אם משתמשים בתשלומי Grow |
 
-## Development
+ואז **Deployments → Redeploy**. Framework preset: **Other** (ברירת המחדל). Build command: `npm run build`.
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+אם משתמשים בתשלומי Grow, יש לעדכן אצל Grow את כתובת ה-webhook ל:
+`https://<הדומיין-שלך>/api/public/grow-webhook?key=<GROW_WEBHOOK_KEY>`
+
+## פיתוח מקומי
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+cp .env.example .env   # ממלאים את הערכים
+npm install
 npm run dev
 ```
