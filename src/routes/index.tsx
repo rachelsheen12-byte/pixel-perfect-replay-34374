@@ -1,13 +1,16 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { z } from "zod";
 import { useServerFn } from "@tanstack/react-start";
 import { Brand, GoldButton, Shell } from "@/components/alexis";
-import { createGame } from "@/lib/game.functions";
+import { createGame, createTestGame } from "@/lib/game.functions";
 import { FREE_COUNT, QUESTIONS, ROUNDS } from "@/lib/questions";
 import { PRICE_ILS } from "@/lib/grow";
 
 
 export const Route = createFileRoute("/")({
+  // /?test=1 shows the owner's test shortcut (needs the access code).
+  validateSearch: z.object({ test: z.string().optional() }),
   head: () => ({
     meta: [
       { title: "לפני הדייט – בואו נדבר תכל׳ס" },
@@ -24,6 +27,11 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
+  const { test } = Route.useSearch();
+  return test ? <TestShortcut /> : <Home />;
+}
+
+function Home() {
   const [step, setStep] = useState<"home" | "names">("home");
   const [nameA, setNameA] = useState("");
   const [nameB, setNameB] = useState("");
@@ -113,5 +121,52 @@ function Field({ label, value, onChange }: { label: string; value: string; onCha
         className="glass w-full rounded-xl px-4 py-4 text-lg text-foreground outline-none focus:ring-2 focus:ring-ring"
       />
     </label>
+  );
+}
+
+/** Owner's shortcut: one click to a game where both sides finished the free questions, ready for a test payment. */
+function TestShortcut() {
+  const make = useServerFn(createTestGame);
+  const navigate = useNavigate();
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const go = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      const r = await make({ data: { code } });
+      if (r.error) {
+        setErr(r.error);
+        setBusy(false);
+        return;
+      }
+      navigate({ to: "/play/$gameId", params: { gameId: r.id }, search: { t: r.tokenA } });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "משהו השתבש");
+      setBusy(false);
+    }
+  };
+  return (
+    <Shell className="justify-center text-center">
+      <Brand />
+      <div className="animate-rise space-y-5">
+        <h1 className="font-display text-3xl">בדיקה מהירה</h1>
+        <p className="text-muted-foreground">משחק חדש ששני הצדדים כבר ענו בו על שאלות הפתיחה. מגיעים ישר לתוצאות ולכפתור התשלום.</p>
+        <input
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          inputMode="numeric"
+          maxLength={20}
+          placeholder="קוד כניסה"
+          aria-label="קוד כניסה"
+          className="glass w-full rounded-xl px-4 py-4 text-center text-lg tracking-widest text-foreground outline-none focus:ring-2 focus:ring-ring"
+        />
+        <GoldButton disabled={busy || !code.trim()} onClick={go}>
+          {busy ? "יוצרים…" : "למשחק בדיקה"}
+        </GoldButton>
+        {err && <p className="text-sm text-destructive">{err}</p>}
+      </div>
+    </Shell>
   );
 }

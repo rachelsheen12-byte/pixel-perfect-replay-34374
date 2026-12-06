@@ -55,6 +55,29 @@ export const createGame = createServerFn({ method: "POST" })
     return { id, tokenA: token_a, tokenB: token_b };
   });
 
+/**
+ * Owner's test shortcut: with the access code, makes a game where both players already answered
+ * the free questions, so the free results and the payment button open right away.
+ */
+export const createTestGame = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ code: z.string().max(20) }).parse(d))
+  .handler(async ({ data }) => {
+    if (data.code.trim() !== (process.env["FREE_ACCESS_CODE"] || "1234")) return { error: "הקוד שגוי" as const };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const pick = () => TRIAL_SET.questions.map((q) => Math.floor(Math.random() * q.options.length));
+    const id = rid(10);
+    const token_a = rid(24);
+    const now = new Date().toISOString();
+    const { error } = await supabaseAdmin.from("games").insert({
+      id, name_a: "בדיקה א", name_b: "בדיקה ב", token_a, token_b: rid(24), paid: false,
+      trial_answers_a: { v: 2, answers: pick(), shareHealth: false, top: [] },
+      trial_answers_b: { v: 2, answers: pick(), shareHealth: false, top: [] },
+      trial_a_at: now, trial_b_at: now,
+    });
+    if (error) throw new Error(`לא הצלחנו ליצור משחק בדיקה (${error.code || error.message})`);
+    return { error: null, id, tokenA: token_a };
+  });
+
 const access = z.object({ gameId: z.string().min(1).max(40), token: z.string().min(1).max(60) });
 
 async function load(gameId: string, token: string) {
