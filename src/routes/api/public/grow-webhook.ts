@@ -42,19 +42,36 @@ export const Route = createFileRoute("/api/public/grow-webhook")({
         const token = process.env["GROW_WEBHOOK_TOKEN"] ?? "";
         const givenKey = new URL(request.url).searchParams.get("key") ?? "";
         const trusted = (!!urlKey && safeEqual(givenKey, urlKey)) || (!!token && safeEqual(body["webhookKey"] ?? "", token));
-        if (!trusted) return new Response("forbidden", { status: 403 });
+        // Every outcome is logged with field names only (never values), so Vercel's logs show why a payment did not open a game.
+        const fields = Object.keys(body);
+        if (!trusted) {
+          console.warn("[grow-webhook] rejected: key does not match", { hasUrlKey: !!urlKey, gotUrlKey: !!givenKey, hasToken: !!token, gotWebhookKey: "webhookKey" in body, fields });
+          return new Response("forbidden", { status: 403 });
+        }
 
-        if (body["statusCode"] && body["statusCode"] !== "2") return new Response("ok");
+        if (body["statusCode"] && body["statusCode"] !== "2") {
+          console.warn("[grow-webhook] ignored: statusCode is not 2", { statusCode: body["statusCode"], fields });
+          return new Response("ok");
+        }
         const sum = Number(body["sum"] ?? body["paymentSum"] ?? "0");
-        if (!(sum >= PRICE_ILS)) return new Response("ok");
+        if (!(sum >= PRICE_ILS)) {
+          console.warn("[grow-webhook] ignored: sum below price", { sum, price: PRICE_ILS, fields });
+          return new Response("ok");
+        }
         const tx = (body["transactionId"] ?? body["transactionCode"] ?? body["asmachta"] ?? "").slice(0, 100);
         const email = cleanEmail(body["payerEmail"] ?? body["email"] ?? body["Email"] ?? body["payer_email"] ?? "");
         const phone = (body["payerPhone"] ?? body["phone"] ?? "").replace(/[^\d]/g, "").replace(/^972/, "0");
-        if (!tx) return new Response("ok");
+        if (!tx) {
+          console.warn("[grow-webhook] ignored: no transaction id", { fields });
+          return new Response("ok");
+        }
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: dup } = await supabaseAdmin.from("games").select("id").eq("grow_transaction_id", tx).maybeSingle();
-        if (dup) return new Response("ok");
+        if (dup) {
+          console.info("[grow-webhook] already handled this transaction");
+          return new Response("ok");
+        }
         // Match by the email the player typed before going to Grow (newest unpaid checkout with it, last 24 hours).
         const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
         let g = email
@@ -66,13 +83,15 @@ export const Route = createFileRoute("/api/public/grow-webhook")({
             .gte("created_at", since).order("created_at", { ascending: false }).limit(1).maybeSingle()).data;
         if (!g) {
           // Field names only, never values: shows which email field Grow sent if matching fails.
-          console.warn("Grow payment with no matching game", { hasEmail: !!email, fields: Object.keys(body) });
+          console.warn("[grow-webhook] no matching game (email typed in the app differs from the one paid with, or older than 24h)", { hasEmail: !!email, hasPhone: !!phone, fields });
           return new Response("ok");
         }
-        await supabaseAdmin.from("games")
+        const { error } = await supabaseAdmin.from("games")
           // The free-stage summaries are cleared so the full game gets its own.
           .update({ paid: true, paid_at: new Date().toISOString(), grow_transaction_id: tx, summary_a: null, summary_b: null })
           .eq("id", g.id).eq("paid", false);
+        if (error) console.error("[grow-webhook] could not mark game paid", error);
+        else console.info("[grow-webhook] game opened", { gameId: g.id });
         return new Response("ok");
       },
     },
