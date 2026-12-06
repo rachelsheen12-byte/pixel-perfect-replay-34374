@@ -19,6 +19,7 @@ export type Database = {
           answers_a: Json | null
           answers_b: Json | null
           buyer_name: string | null
+          buyer_email: string | null
           buyer_phone: string | null
           created_at: string
           done_a_at: string | null
@@ -40,6 +41,7 @@ export type Database = {
           answers_a?: Json | null
           answers_b?: Json | null
           buyer_name?: string | null
+          buyer_email?: string | null
           buyer_phone?: string | null
           created_at?: string
           done_a_at?: string | null
@@ -61,6 +63,7 @@ export type Database = {
           answers_a?: Json | null
           answers_b?: Json | null
           buyer_name?: string | null
+          buyer_email?: string | null
           buyer_phone?: string | null
           created_at?: string
           done_a_at?: string | null

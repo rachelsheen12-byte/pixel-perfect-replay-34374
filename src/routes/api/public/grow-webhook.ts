@@ -9,7 +9,7 @@ function safeEqual(a: string, b: string) {
 }
 
 // Grow notifies here after a payment. Accepted only with ?key=<GROW_WEBHOOK_KEY>
-// or Grow's own body "webhookKey" equal to GROW_WEBHOOK_TOKEN. Matches the newest unpaid game by phone.
+// or Grow's own body "webhookKey" equal to GROW_WEBHOOK_TOKEN. Matches the newest unpaid game by the payer's email.
 export const Route = createFileRoute("/api/public/grow-webhook")({
   server: {
     handlers: {
@@ -47,19 +47,24 @@ export const Route = createFileRoute("/api/public/grow-webhook")({
         const sum = Number(body["sum"] ?? body["paymentSum"] ?? "0");
         if (!(sum >= PRICE_ILS)) return new Response("ok");
         const tx = (body["transactionId"] ?? body["transactionCode"] ?? body["asmachta"] ?? "").slice(0, 100);
+        const email = (body["payerEmail"] ?? body["email"] ?? body["Email"] ?? body["payer_email"] ?? "").trim().toLowerCase();
         const phone = (body["payerPhone"] ?? body["phone"] ?? "").replace(/[^\d]/g, "").replace(/^972/, "0");
         if (!tx) return new Response("ok");
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: dup } = await supabaseAdmin.from("games").select("id").eq("grow_transaction_id", tx).maybeSingle();
         if (dup) return new Response("ok");
-        // Entry no longer asks for a phone: match by phone if one was saved, else the newest unpaid game from the last 30 minutes.
-        const recent = () => supabaseAdmin.from("games").select("id").eq("paid", false)
-          .gte("created_at", new Date(Date.now() - 30 * 60 * 1000).toISOString())
+        // Match by the email the player typed before paying (newest unpaid game with it, last 24 hours).
+        const unpaid = (minutes: number) => supabaseAdmin.from("games").select("id").eq("paid", false)
+          .gte("created_at", new Date(Date.now() - minutes * 60 * 1000).toISOString())
           .order("created_at", { ascending: false }).limit(1);
-        let g = phone ? (await recent().eq("buyer_phone", phone).maybeSingle()).data : null;
-        if (!g) g = (await recent().is("buyer_phone", null).maybeSingle()).data;
-        if (!g) { console.warn("Grow payment with no matching game"); return new Response("ok"); }
+        let g = email ? (await unpaid(24 * 60).eq("buyer_email", email).maybeSingle()).data : null;
+        if (!g && phone) g = (await unpaid(24 * 60).eq("buyer_phone", phone).maybeSingle()).data;
+        if (!g) {
+          // Field names only, never values: shows which email field Grow sent if matching fails.
+          console.warn("Grow payment with no matching game", { hasEmail: !!email, fields: Object.keys(body) });
+          return new Response("ok");
+        }
         await supabaseAdmin.from("games")
           .update({ paid: true, paid_at: new Date().toISOString(), grow_transaction_id: tx })
           .eq("id", g.id).eq("paid", false);

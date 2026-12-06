@@ -37,6 +37,7 @@ export const createGame = createServerFn({ method: "POST" })
         nameB: z.string().trim().min(1).max(40),
         fullName: z.string().trim().max(80).optional(),
         phone: z.string().max(20).optional(),
+        email: z.string().trim().toLowerCase().email().max(120).optional(),
         code: z.string().max(20).optional(),
         mode: z.enum(["free", "paid"]),
       })
@@ -48,6 +49,8 @@ export const createGame = createServerFn({ method: "POST" })
     if (free && (data.code ?? "").trim() !== (process.env["FREE_ACCESS_CODE"] || "1234")) {
       return { error: "הקוד שגוי" as const };
     }
+    // Paid games are matched to the Grow payment by this email.
+    if (!free && !data.email) return { error: "כתבו כתובת מייל תקינה" as const };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const id = rid(10);
     const token_a = rid(24);
@@ -55,6 +58,7 @@ export const createGame = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin.from("games").insert({
       id, name_a: data.nameA, name_b: data.nameB, token_a, token_b,
       paid: free, buyer_name: data.fullName || null, buyer_phone: data.phone || null,
+      ...(free ? {} : { buyer_email: data.email ?? null }),
     });
     if (error) {
       console.error("[createGame] Supabase insert failed:", error);

@@ -29,6 +29,7 @@ function Index() {
   const [nameA, setNameA] = useState("");
   const [nameB, setNameB] = useState("");
   const [code, setCode] = useState("");
+  const [email, setEmail] = useState("");
   const [busy, setBusy] = useState<"" | "free" | "paid">("");
   const [err, setErr] = useState("");
   const create = useServerFn(createGame);
@@ -44,10 +45,14 @@ function Index() {
       setErr("הקלידו את קוד הכניסה");
       return;
     }
+    if (mode === "paid" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setErr("כתבו כתובת מייל תקינה. צריך להשתמש באותו מייל גם בדף התשלום.");
+      return;
+    }
     setBusy(mode);
     setErr("");
     try {
-      const g = await create({ data: { nameA, nameB, mode, code: mode === "free" ? code : undefined } });
+      const g = await create({ data: { nameA, nameB, mode, code: mode === "free" ? code : undefined, email: mode === "paid" ? email.trim() : undefined } });
       if (g.error) {
         setErr(g.error);
         setBusy("");
@@ -130,7 +135,20 @@ function Index() {
 
         <div className="glass space-y-4 rounded-2xl p-5">
           <h2 className="font-display text-2xl">כניסה בתשלום</h2>
-          <p className="text-muted-foreground">{PRICE_ILS} ש״ח בתשלום מאובטח בגרואו. אחרי התשלום תחזרו ישר למשחק.</p>
+          <p className="text-muted-foreground">
+            {PRICE_ILS} ש״ח בתשלום מאובטח בגרואו. כתבו את המייל שלכם, והשתמשו <strong>באותו מייל</strong> בדף התשלום. אחרי התשלום תחזרו ישר למשחק.
+          </p>
+          <input
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            type="email"
+            dir="ltr"
+            autoComplete="email"
+            maxLength={120}
+            placeholder="name@example.com"
+            aria-label="כתובת מייל"
+            className="glass w-full rounded-xl px-4 py-4 text-center text-lg text-foreground outline-none focus:ring-2 focus:ring-ring"
+          />
           <GoldButton type="button" disabled={!!busy} onClick={() => start("paid")}>
             {busy === "paid" ? "עוברים לתשלום…" : `לתשלום ${PRICE_ILS} ש״ח`}
           </GoldButton>

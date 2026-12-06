@@ -63,3 +63,7 @@ ALTER TABLE public.quiz_responses ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "owner reads own responses" ON public.quiz_responses FOR SELECT TO authenticated USING (auth.uid() = owner_id);
 CREATE POLICY "owner marks own responses" ON public.quiz_responses FOR UPDATE TO authenticated USING (auth.uid() = owner_id) WITH CHECK (auth.uid() = owner_id);
 ALTER PUBLICATION supabase_realtime ADD TABLE public.quiz_responses;
+
+-- 0005_game_buyer_email.sql
+ALTER TABLE public.games ADD COLUMN IF NOT EXISTS buyer_email text;
+CREATE INDEX IF NOT EXISTS games_unpaid_email ON public.games (buyer_email, created_at DESC) WHERE paid = false;
