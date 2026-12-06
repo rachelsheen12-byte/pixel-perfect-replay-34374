@@ -91,12 +91,12 @@ function Play() {
           <h1 className="font-display text-3xl">מחכים לאישור מגרואו…</h1>
           <p className="text-lg text-muted-foreground">
             {s.role === "a"
-              ? "משלמים 29 ש״ח בחלון של גרואו. כתבו שם את אותו מספר טלפון. המשחק ייפתח כאן לבד אחרי האישור."
+              ? "המשחק ייפתח כאן לבד ברגע שגרואו יאשר את התשלום. אם עוד לא שילמתם, אפשר לחזור לדף התשלום."
               : "המשחק ייפתח אחרי שהצד השני ישלם."}
           </p>
           {s.role === "a" && (
-            <a href={GROW_PAYMENT_LINK} target="_blank" rel="noopener noreferrer" className="block text-gold underline">
-              לפתוח שוב את דף התשלום
+            <a href={GROW_PAYMENT_LINK} className="block text-gold underline">
+              לדף התשלום
             </a>
           )}
         </div>

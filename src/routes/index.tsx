@@ -4,6 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { Brand, GoldButton, Shell } from "@/components/alexis";
 import { createGame } from "@/lib/game.functions";
 import { QUESTIONS, ROUNDS } from "@/lib/questions";
+import { GROW_PAYMENT_LINK, PRICE_ILS } from "@/lib/grow";
+import { savePendingGame } from "@/lib/pending-game";
 
 
 export const Route = createFileRoute("/")({
@@ -26,22 +28,43 @@ function Index() {
   const [step, setStep] = useState<"home" | "names">("home");
   const [nameA, setNameA] = useState("");
   const [nameB, setNameB] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState<"" | "free" | "paid">("");
   const [err, setErr] = useState("");
   const create = useServerFn(createGame);
   const navigate = useNavigate();
+  const namesOk = !!nameA.trim() && !!nameB.trim();
 
-  async function start() {
-    setBusy(true);
+  async function start(mode: "free" | "paid") {
+    if (!namesOk) {
+      setErr("כתבו קודם את שני השמות");
+      return;
+    }
+    if (mode === "free" && !code.trim()) {
+      setErr("הקלידו את קוד הכניסה");
+      return;
+    }
+    setBusy(mode);
     setErr("");
     try {
-      const g = await create({ data: { nameA, nameB } });
+      const g = await create({ data: { nameA, nameB, mode, code: mode === "free" ? code : undefined } });
+      if (g.error) {
+        setErr(g.error);
+        setBusy("");
+        return;
+      }
+      if (mode === "paid") {
+        // Grow returns the buyer to /paid, which sends them back into this game.
+        savePendingGame(g.id, g.tokenA);
+        window.location.href = GROW_PAYMENT_LINK;
+        return;
+      }
       navigate({ to: "/play/$gameId", params: { gameId: g.id }, search: { t: g.tokenA } });
     } catch (e) {
       console.error("[createGame]", e);
       const detail = e instanceof Error && e.message ? ` (${e.message})` : "";
       setErr(`משהו השתבש, נסו שוב${detail}`);
-      setBusy(false);
+      setBusy("");
     }
   }
 
@@ -78,21 +101,43 @@ function Index() {
   return (
     <Shell className="justify-center">
       <Brand />
-      <form
-        className="animate-rise space-y-6"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (nameA.trim() && nameB.trim()) start();
-        }}
-      >
+      <div className="animate-rise space-y-6">
         <Field label="מה השם שלך?" value={nameA} onChange={setNameA} />
         <Field label="מה השם של האדם שאיתו את/ה משחק/ת?" value={nameB} onChange={setNameB} />
-        {err && <p className="text-sm text-destructive">{err}</p>}
-        <GoldButton type="submit" disabled={busy || !nameA.trim() || !nameB.trim()}>
-          {busy ? "פותחים…" : "כניסה למשחק"}
-        </GoldButton>
-        <p className="text-center text-sm text-muted-foreground">כניסה חופשית, בחינם</p>
-      </form>
+
+        <form
+          className="glass space-y-4 rounded-2xl p-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            start("free");
+          }}
+        >
+          <h2 className="font-display text-2xl">כניסה חינם עם קוד</h2>
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={20}
+            placeholder="קוד כניסה"
+            aria-label="קוד כניסה"
+            className="glass w-full rounded-xl px-4 py-4 text-center text-lg tracking-widest text-foreground outline-none focus:ring-2 focus:ring-ring"
+          />
+          <GoldButton type="submit" disabled={!!busy}>
+            {busy === "free" ? "פותחים…" : "כניסה עם קוד"}
+          </GoldButton>
+        </form>
+
+        <div className="glass space-y-4 rounded-2xl p-5">
+          <h2 className="font-display text-2xl">כניסה בתשלום</h2>
+          <p className="text-muted-foreground">{PRICE_ILS} ש״ח בתשלום מאובטח בגרואו. אחרי התשלום תחזרו ישר למשחק.</p>
+          <GoldButton type="button" disabled={!!busy} onClick={() => start("paid")}>
+            {busy === "paid" ? "עוברים לתשלום…" : `לתשלום ${PRICE_ILS} ש״ח`}
+          </GoldButton>
+        </div>
+
+        {err && <p className="text-center text-sm text-destructive">{err}</p>}
+      </div>
     </Shell>
   );
 }
