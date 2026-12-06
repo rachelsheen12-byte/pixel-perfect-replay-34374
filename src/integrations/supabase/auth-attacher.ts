@@ -6,8 +6,16 @@ import { supabase } from './client'
 // the browser never attaches the bearer token to serverFn RPCs.
 export const attachSupabaseAuth = createMiddleware({ type: 'function' }).client(
   async ({ next }) => {
-    const { data } = await supabase.auth.getSession()
-    const token = data.session?.access_token
+    // The game itself does not need a signed-in user, so a missing or broken
+    // browser Supabase config (e.g. VITE_SUPABASE_* not set at build time) must
+    // not block every server function call.
+    let token: string | undefined
+    try {
+      const { data } = await supabase.auth.getSession()
+      token = data.session?.access_token
+    } catch (error) {
+      console.warn('[Supabase] Could not read the browser session; calling the server without it.', error)
+    }
     return next({
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })

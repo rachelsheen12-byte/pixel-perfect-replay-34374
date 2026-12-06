@@ -50,7 +50,10 @@ export const createGame = createServerFn({ method: "POST" })
       id, name_a: data.nameA, name_b: data.nameB, token_a, token_b,
       paid: true, buyer_name: data.fullName || null, buyer_phone: data.phone || null,
     });
-    if (error) throw new Error("לא הצלחנו ליצור משחק");
+    if (error) {
+      console.error("[createGame] Supabase insert failed:", error);
+      throw new Error(`לא הצלחנו ליצור משחק (${error.code || error.message})`);
+    }
     return { id, tokenA: token_a, tokenB: token_b };
   });
 

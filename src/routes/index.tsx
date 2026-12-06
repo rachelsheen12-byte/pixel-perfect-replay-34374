@@ -37,8 +37,10 @@ function Index() {
     try {
       const g = await create({ data: { nameA, nameB } });
       navigate({ to: "/play/$gameId", params: { gameId: g.id }, search: { t: g.tokenA } });
-    } catch {
-      setErr("משהו השתבש, נסו שוב");
+    } catch (e) {
+      console.error("[createGame]", e);
+      const detail = e instanceof Error && e.message ? ` (${e.message})` : "";
+      setErr(`משהו השתבש, נסו שוב${detail}`);
       setBusy(false);
     }
   }
