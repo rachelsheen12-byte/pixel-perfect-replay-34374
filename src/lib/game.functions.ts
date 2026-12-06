@@ -190,7 +190,11 @@ export const getPersonalSummary = createServerFn({ method: "POST" })
     } catch (e) {
       console.error("summary failed", e);
       if (e instanceof AiError && e.status === 429) return { summary: null, error: "יש עומס כרגע. נסו שוב בעוד דקה." };
-      if (e instanceof AiError && (e.status === 402 || e.status === 401 || e.status === 500)) return { summary: null, error: "הסיכום לא זמין כרגע." };
+      // Each reason gets its own wording so the owner can tell what to fix from the screen alone.
+      if (e instanceof AiError && e.message === "Missing ANTHROPIC_API_KEY") return { summary: null, error: "הסיכום לא זמין כרגע (חסר מפתח Claude בשרת)." };
+      if (e instanceof AiError && e.status === 401) return { summary: null, error: "הסיכום לא זמין כרגע (מפתח Claude לא תקין)." };
+      if (e instanceof AiError && (e.status === 402 || (e.status === 400 && /credit|billing/i.test(e.message)))) return { summary: null, error: "הסיכום לא זמין כרגע (אין קרדיט בחשבון Claude)." };
+      if (e instanceof AiError && (e.status ?? 0) >= 500) return { summary: null, error: "הסיכום לא זמין כרגע. נסו שוב בעוד כמה דקות." };
       return { summary: null, error: "לא הצלחנו לכתוב את הסיכום. נסו שוב." };
     }
   });
