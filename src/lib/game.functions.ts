@@ -38,20 +38,26 @@ export const createGame = createServerFn({ method: "POST" })
         fullName: z.string().trim().max(80).optional(),
         phone: z.string().max(20).optional(),
         code: z.string().max(20).optional(),
+        mode: z.enum(["free", "paid"]),
       })
       .parse(d),
   )
   .handler(async ({ data }) => {
+    // Free entry needs the access code (FREE_ACCESS_CODE on the server, 1234 if unset). Paid games open only after the Grow webhook.
+    const free = data.mode === "free";
+    if (free && (data.code ?? "").trim() !== (process.env["FREE_ACCESS_CODE"] || "1234")) {
+      return { error: "הקוד שגוי" as const };
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const id = rid(10);
     const token_a = rid(24);
     const token_b = rid(24);
     const { error } = await supabaseAdmin.from("games").insert({
       id, name_a: data.nameA, name_b: data.nameB, token_a, token_b,
-      paid: true, buyer_name: data.fullName || null, buyer_phone: data.phone || null,
+      paid: free, buyer_name: data.fullName || null, buyer_phone: data.phone || null,
     });
     if (error) throw new Error("לא הצלחנו ליצור משחק");
-    return { id, tokenA: token_a, tokenB: token_b };
+    return { id, tokenA: token_a, tokenB: token_b, error: null };
   });
 
 const access = z.object({ gameId: z.string().min(1).max(40), token: z.string().min(1).max(60) });
