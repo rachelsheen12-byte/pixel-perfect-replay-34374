@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { NOT_SHARED, getSet, validAnswers, type Answer } from "@/lib/questions";
+import { NOT_SHARED, TRIAL_SET, getSet, validAnswers, type Answer, type QuestionSet } from "@/lib/questions";
 import { sharedItems, type PersonalSummary } from "@/lib/summary";
+import { cleanEmail, looksLikeEmail } from "@/lib/email";
 
 /** Old games keep a plain answer array (38-question set); new games store { v: 2, answers, shareHealth }. */
 type Stored = number[] | { v: 2; answers: Answer[]; shareHealth: boolean; top?: number[] } | null;
@@ -17,9 +18,9 @@ function unpack(x: unknown) {
 }
 
 /** The other side's health/emotional answers leave the server only if they agreed to share them. */
-function hidePrivate(answers: Answer[], share: boolean, version: "v2" | "legacy") {
+function hidePrivate(answers: Answer[], share: boolean, set: QuestionSet) {
   if (share) return answers;
-  const qs = getSet(version).questions;
+  const qs = set.questions;
   return answers.map((a, i) => (qs[i]?.private ? NOT_SHARED : a));
 }
 
@@ -29,42 +30,29 @@ function rid(len: number) {
   return Array.from(bytes, (b) => chars[b % chars.length]).join("");
 }
 
+/** Every game starts free (the short first stage). Paying, or an access code, opens the full game for both. */
 export const createGame = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z
       .object({
         nameA: z.string().trim().min(1).max(40),
         nameB: z.string().trim().min(1).max(40),
-        fullName: z.string().trim().max(80).optional(),
-        phone: z.string().max(20).optional(),
-        email: z.string().trim().toLowerCase().email().max(120).optional(),
-        code: z.string().max(20).optional(),
-        mode: z.enum(["free", "paid"]),
       })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    // Free entry needs the access code (FREE_ACCESS_CODE on the server, 1234 if unset). Paid games open only after the Grow webhook.
-    const free = data.mode === "free";
-    if (free && (data.code ?? "").trim() !== (process.env["FREE_ACCESS_CODE"] || "1234")) {
-      return { error: "הקוד שגוי" as const };
-    }
-    // Paid games are matched to the Grow payment by this email.
-    if (!free && !data.email) return { error: "כתבו כתובת מייל תקינה" as const };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const id = rid(10);
     const token_a = rid(24);
     const token_b = rid(24);
     const { error } = await supabaseAdmin.from("games").insert({
-      id, name_a: data.nameA, name_b: data.nameB, token_a, token_b,
-      paid: free, buyer_name: data.fullName || null, buyer_phone: data.phone || null,
-      ...(free ? {} : { buyer_email: data.email ?? null }),
+      id, name_a: data.nameA, name_b: data.nameB, token_a, token_b, paid: false,
     });
     if (error) {
       console.error("[createGame] Supabase insert failed:", error);
       throw new Error(`לא הצלחנו ליצור משחק (${error.code || error.message})`);
     }
-    return { id, tokenA: token_a, tokenB: token_b, error: null };
+    return { id, tokenA: token_a, tokenB: token_b };
   });
 
 const access = z.object({ gameId: z.string().min(1).max(40), token: z.string().min(1).max(60) });
@@ -82,24 +70,37 @@ export const getGameState = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => access.parse(d))
   .handler(async ({ data }) => {
     const { g, role } = await load(data.gameId, data.token);
-    const bothDone = !!g.done_a_at && !!g.done_b_at;
-    const version = versionOf(g.answers_a, g.answers_b);
-    const mine = unpack(role === "a" ? g.answers_a : g.answers_b);
-    const theirs = unpack(role === "a" ? g.answers_b : g.answers_a);
+    const paid = !!g.paid;
+    const isA = role === "a";
+    // Before payment the players are in the free stage; after it, in the full game.
+    const stage = paid ? ("full" as const) : ("trial" as const);
+    const version = paid ? versionOf(g.answers_a, g.answers_b) : ("v2" as const);
+    const myDone = paid ? !!(isA ? g.done_a_at : g.done_b_at) : !!(isA ? g.trial_a_at : g.trial_b_at);
+    const otherDone = paid ? !!(isA ? g.done_b_at : g.done_a_at) : !!(isA ? g.trial_b_at : g.trial_a_at);
+    const mineRaw = paid ? (isA ? g.answers_a : g.answers_b) : isA ? g.trial_answers_a : g.trial_answers_b;
+    const theirsRaw = paid ? (isA ? g.answers_b : g.answers_a) : isA ? g.trial_answers_b : g.trial_answers_a;
+    const mine = unpack(mineRaw);
+    const theirs = unpack(theirsRaw);
+    const bothDone = myDone && otherDone;
     return {
       role,
-      paid: !!g.paid,
+      paid,
+      stage,
       version,
-      myName: role === "a" ? g.name_a : g.name_b,
-      otherName: role === "a" ? g.name_b : g.name_a,
-      inviteToken: role === "a" ? g.token_b : null,
-      myDone: role === "a" ? !!g.done_a_at : !!g.done_b_at,
-      otherDone: role === "a" ? !!g.done_b_at : !!g.done_a_at,
-      feedbackSent: !!(role === "a" ? g.feedback_a : g.feedback_b),
+      /** Someone typed an email and went to Grow; waiting for the payment to be confirmed. */
+      checkoutPending: !paid && !!g.checkout_at,
+      myName: isA ? g.name_a : g.name_b,
+      otherName: isA ? g.name_b : g.name_a,
+      inviteToken: isA ? g.token_b : null,
+      myDone,
+      otherDone,
+      /** True once this player went through the free stage, so the full game skips the welcome screens. */
+      playedTrial: !!(isA ? g.trial_a_at : g.trial_b_at),
+      feedbackSent: !!(isA ? g.feedback_a : g.feedback_b),
       results: bothDone
         ? {
             mine: mine.answers,
-            theirs: hidePrivate(theirs.answers, theirs.shareHealth, version),
+            theirs: hidePrivate(theirs.answers, theirs.shareHealth, paid ? getSet(version) : TRIAL_SET),
             myShare: mine.shareHealth,
             theirShare: theirs.shareHealth,
             myTop: mine.top,
@@ -107,6 +108,34 @@ export const getGameState = createServerFn({ method: "POST" })
           }
         : null,
     };
+  });
+
+/** Saves the payer's email before sending them to Grow; the Grow webhook finds the game by it. */
+export const startCheckout = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => access.extend({ email: z.string().max(200) }).parse(d))
+  .handler(async ({ data }) => {
+    const { g, supabaseAdmin } = await load(data.gameId, data.token);
+    if (g.paid) return { error: null };
+    const email = cleanEmail(data.email);
+    if (!z.string().email().max(120).safeParse(email).success || !looksLikeEmail(email)) {
+      return { error: "כתובת המייל לא נראית תקינה. בדקו שאין בה רווחים או טעות הקלדה." };
+    }
+    const { error } = await supabaseAdmin.from("games")
+      .update({ buyer_email: email, checkout_at: new Date().toISOString() }).eq("id", g.id);
+    if (error) throw new Error("לא הצלחנו לשמור את המייל");
+    return { error: null };
+  });
+
+/** An access code (FREE_ACCESS_CODE on the server, 1234 if unset) opens the full game without paying. */
+export const redeemCode = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => access.extend({ code: z.string().max(20) }).parse(d))
+  .handler(async ({ data }) => {
+    const { g, supabaseAdmin } = await load(data.gameId, data.token);
+    if (g.paid) return { error: null };
+    if (data.code.trim() !== (process.env["FREE_ACCESS_CODE"] || "1234")) return { error: "הקוד שגוי" };
+    await supabaseAdmin.from("games")
+      .update({ paid: true, paid_at: new Date().toISOString(), summary_a: null, summary_b: null }).eq("id", g.id);
+    return { error: null };
   });
 
 const summaryShape = z.object({
@@ -119,15 +148,20 @@ export const getPersonalSummary = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => access.extend({ refresh: z.boolean().optional() }).parse(d))
   .handler(async ({ data }): Promise<{ summary: PersonalSummary | null; error: string | null }> => {
     const { g, role, supabaseAdmin } = await load(data.gameId, data.token);
-    if (!g.done_a_at || !g.done_b_at) return { summary: null, error: "הסיכום יהיה מוכן כששניכם תסיימו." };
+    // Free stage: summary of the short first stage. After payment: of the full game (the free one is cleared then).
+    const trial = !g.paid;
+    const ready = trial ? !!g.trial_a_at && !!g.trial_b_at : !!g.done_a_at && !!g.done_b_at;
+    if (!ready) return { summary: null, error: "הסיכום יהיה מוכן כששניכם תסיימו." };
     const col = role === "a" ? "summary_a" : "summary_b";
     const saved = summaryShape.safeParse(g[col]);
     if (saved.success && !data.refresh) return { summary: saved.data, error: null };
 
-    const version = versionOf(g.answers_a, g.answers_b);
-    const mine = unpack(role === "a" ? g.answers_a : g.answers_b);
-    const theirs = unpack(role === "a" ? g.answers_b : g.answers_a);
-    const items = sharedItems(getSet(version), mine.answers, mine.shareHealth, theirs.answers, theirs.shareHealth);
+    const set = trial ? TRIAL_SET : getSet(versionOf(g.answers_a, g.answers_b));
+    const a = trial ? g.trial_answers_a : g.answers_a;
+    const b = trial ? g.trial_answers_b : g.answers_b;
+    const mine = unpack(role === "a" ? a : b);
+    const theirs = unpack(role === "a" ? b : a);
+    const items = sharedItems(set, mine.answers, mine.shareHealth, theirs.answers, theirs.shareHealth);
     if (items.length === 0) return { summary: null, error: "אין מספיק תשובות משותפות כדי לכתוב סיכום." };
 
     const me = role === "a" ? g.name_a : g.name_b;
@@ -135,7 +169,7 @@ export const getPersonalSummary = createServerFn({ method: "POST" })
     const lines = items
       .map((x) => `- ${x.topic} (${x.question}): ${me}: ${x.mine} | ${other}: ${x.theirs} [${x.bucket}]`)
       .join("\n");
-    const qs = getSet(version).questions;
+    const qs = set.questions;
     const topOf = (ids: number[]) => ids.map((id) => qs.find((q) => q.id === id)?.topic).filter(Boolean).join(", ") || "לא נבחר";
     const priorities = `3 הדברים הכי חשובים ל${me}: ${topOf(mine.top)}\n3 הדברים הכי חשובים ל${other}: ${topOf(theirs.top)}`;
 
@@ -173,7 +207,18 @@ export const submitAnswers = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { g, role, supabaseAdmin } = await load(data.gameId, data.token);
-    if (!g.paid) throw new Error("המשחק עוד לא שולם");
+    if (!g.paid) {
+      // Free stage: the short first set of questions.
+      const col = role === "a" ? "trial_a_at" : "trial_b_at";
+      if (g[col]) throw new Error("התשובות כבר נשלחו");
+      if (!validAnswers(TRIAL_SET, data.answers)) throw new Error("התשובות אינן תקינות");
+      const stored = { v: 2, answers: data.answers, shareHealth: !!data.shareHealth, top: [] };
+      const now = new Date().toISOString();
+      const patch = role === "a" ? { trial_answers_a: stored, trial_a_at: now } : { trial_answers_b: stored, trial_b_at: now };
+      const { error } = await supabaseAdmin.from("games").update(patch).eq("id", g.id).is(col, null);
+      if (error) throw new Error("השליחה נכשלה");
+      return { ok: true };
+    }
     const doneCol = role === "a" ? "done_a_at" : "done_b_at";
     if (g[doneCol]) throw new Error("התשובות כבר נשלחו");
     const version = versionOf(g.answers_a, g.answers_b);

@@ -92,3 +92,21 @@ describe("personal AI summary input", () => {
     expect(sharedItems(CURRENT_SET, all, true, b, true).map((x) => x.question)).not.toContain(byId(9).text);
   });
 });
+
+import { TRIAL_SET, FREE_COUNT } from "@/lib/questions";
+import { cleanEmail, looksLikeEmail } from "@/lib/email";
+
+describe("free stage and email", () => {
+  it("has five free questions that validate on their own", () => {
+    expect(FREE_COUNT).toBe(5);
+    expect(TRIAL_SET.trial).toBe(true);
+    expect(validAnswers(TRIAL_SET, [0, 1, 2, 0, 3])).toBe(true);
+    expect(validAnswers(TRIAL_SET, [0, 1, 2, 0])).toBe(false);
+  });
+  it("cleans invisible marks and spaces a phone may add", () => {
+    expect(cleanEmail("‎Rachel@Gmail.com ‏")).toBe("rachel@gmail.com");
+    expect(cleanEmail("rachel @gmail.com.")).toBe("rachel@gmail.com");
+    expect(looksLikeEmail(cleanEmail("‫rachel@walla.co.il‬"))).toBe(true);
+    expect(looksLikeEmail("rachel@gmail")).toBe(false);
+  });
+});

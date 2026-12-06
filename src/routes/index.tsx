@@ -3,9 +3,8 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Brand, GoldButton, Shell } from "@/components/alexis";
 import { createGame } from "@/lib/game.functions";
-import { QUESTIONS, ROUNDS } from "@/lib/questions";
-import { GROW_PAYMENT_LINK, PRICE_ILS } from "@/lib/grow";
-import { savePendingGame } from "@/lib/pending-game";
+import { FREE_COUNT, QUESTIONS, ROUNDS } from "@/lib/questions";
+import { PRICE_ILS } from "@/lib/grow";
 
 
 export const Route = createFileRoute("/")({
@@ -28,48 +27,26 @@ function Index() {
   const [step, setStep] = useState<"home" | "names">("home");
   const [nameA, setNameA] = useState("");
   const [nameB, setNameB] = useState("");
-  const [code, setCode] = useState("");
-  const [email, setEmail] = useState("");
-  const [busy, setBusy] = useState<"" | "free" | "paid">("");
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const create = useServerFn(createGame);
   const navigate = useNavigate();
-  const namesOk = !!nameA.trim() && !!nameB.trim();
 
-  async function start(mode: "free" | "paid") {
-    if (!namesOk) {
+  async function start() {
+    if (!nameA.trim() || !nameB.trim()) {
       setErr("כתבו קודם את שני השמות");
       return;
     }
-    if (mode === "free" && !code.trim()) {
-      setErr("הקלידו את קוד הכניסה");
-      return;
-    }
-    if (mode === "paid" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setErr("כתבו כתובת מייל תקינה. צריך להשתמש באותו מייל גם בדף התשלום.");
-      return;
-    }
-    setBusy(mode);
+    setBusy(true);
     setErr("");
     try {
-      const g = await create({ data: { nameA, nameB, mode, code: mode === "free" ? code : undefined, email: mode === "paid" ? email.trim() : undefined } });
-      if (g.error) {
-        setErr(g.error);
-        setBusy("");
-        return;
-      }
-      if (mode === "paid") {
-        // Grow returns the buyer to /paid, which sends them back into this game.
-        savePendingGame(g.id, g.tokenA);
-        window.location.href = GROW_PAYMENT_LINK;
-        return;
-      }
+      const g = await create({ data: { nameA, nameB } });
       navigate({ to: "/play/$gameId", params: { gameId: g.id }, search: { t: g.tokenA } });
     } catch (e) {
       console.error("[createGame]", e);
       const detail = e instanceof Error && e.message ? ` (${e.message})` : "";
       setErr(`משהו השתבש, נסו שוב${detail}`);
-      setBusy("");
+      setBusy(false);
     }
   }
 
@@ -110,47 +87,12 @@ function Index() {
         <Field label="מה השם שלך?" value={nameA} onChange={setNameA} />
         <Field label="מה השם של האדם שאיתו את/ה משחק/ת?" value={nameB} onChange={setNameB} />
 
-        <form
-          className="glass space-y-4 rounded-2xl p-5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            start("free");
-          }}
-        >
-          <h2 className="font-display text-2xl">כניסה חינם עם קוד</h2>
-          <input
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={20}
-            placeholder="קוד כניסה"
-            aria-label="קוד כניסה"
-            className="glass w-full rounded-xl px-4 py-4 text-center text-lg tracking-widest text-foreground outline-none focus:ring-2 focus:ring-ring"
-          />
-          <GoldButton type="submit" disabled={!!busy}>
-            {busy === "free" ? "פותחים…" : "כניסה עם קוד"}
-          </GoldButton>
-        </form>
-
-        <div className="glass space-y-4 rounded-2xl p-5">
-          <h2 className="font-display text-2xl">כניסה בתשלום</h2>
+        <div className="glass space-y-3 rounded-2xl p-5 text-center">
           <p className="text-muted-foreground">
-            {PRICE_ILS} ש״ח בתשלום מאובטח בגרואו. כתבו את המייל שלכם, והשתמשו <strong>באותו מייל</strong> בדף התשלום. אחרי התשלום תחזרו ישר למשחק.
+            מתחילים בחינם: {FREE_COUNT} שאלות ראשונות לשניכם, בדיקת התאמה וסיכום. אם יש עניין, ממשיכים לשאלות המעמיקות ב־{PRICE_ILS} ש״ח.
           </p>
-          <input
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            type="email"
-            dir="ltr"
-            autoComplete="email"
-            maxLength={120}
-            placeholder="name@example.com"
-            aria-label="כתובת מייל"
-            className="glass w-full rounded-xl px-4 py-4 text-center text-lg text-foreground outline-none focus:ring-2 focus:ring-ring"
-          />
-          <GoldButton type="button" disabled={!!busy} onClick={() => start("paid")}>
-            {busy === "paid" ? "עוברים לתשלום…" : `לתשלום ${PRICE_ILS} ש״ח`}
+          <GoldButton onClick={start} disabled={busy}>
+            {busy ? "פותחים…" : "מתחילים בחינם"}
           </GoldButton>
         </div>
 

@@ -5,11 +5,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Bell, ChevronRight, Copy, Share2, Sparkles } from "lucide-react";
 import { z } from "zod";
 import { Brand, GhostButton, GoldButton, Shell } from "@/components/alexis";
-import { getGameState, getPersonalSummary, getUsageCount, sendFeedback, submitAnswers } from "@/lib/game.functions";
-import { GROW_PAYMENT_LINK } from "@/lib/grow";
+import { getGameState, getPersonalSummary, getUsageCount, redeemCode, sendFeedback, startCheckout, submitAnswers } from "@/lib/game.functions";
+import { GROW_PAYMENT_LINK, PRICE_ILS } from "@/lib/grow";
+import { savePendingGame } from "@/lib/pending-game";
+import { cleanEmail, looksLikeEmail } from "@/lib/email";
 import type { PersonalSummary } from "@/lib/summary";
 import {
   SKIPPED,
+  TRIAL_SET,
   answerText,
   compare,
   ending,
@@ -60,12 +63,18 @@ function Play() {
   const query = useQuery({
     queryKey: ["game", gameId, token],
     queryFn: () => fetchState({ data: { gameId, token } }),
-    refetchInterval: (q) =>
-      q.state.data && !q.state.data.paid ? 2000 : q.state.data?.myDone && !q.state.data?.results ? 5000 : false,
+    // Poll while waiting for the other player, and on the free results so a payment opens the full game for both.
+    refetchInterval: (q) => {
+      const d = q.state.data;
+      if (!d) return false;
+      if (d.myDone && !d.results) return 5000;
+      if (!d.paid && d.results) return d.checkoutPending ? 3000 : 6000;
+      return false;
+    },
     refetchIntervalInBackground: true,
     retry: false,
   });
-  const otherDoneNotice = useOtherDoneNotice(gameId, query.data);
+  const otherDoneNotice = useOtherDoneNotice(`${gameId}:${query.data?.stage ?? ""}`, query.data);
 
   if (query.isLoading)
     return (
@@ -83,25 +92,7 @@ function Play() {
     );
 
   const s = query.data;
-  if (!s.paid)
-    return (
-      <Shell className="justify-center text-center">
-        <Brand />
-        <div className="animate-rise space-y-6">
-          <h1 className="font-display text-3xl">מחכים לאישור מגרואו…</h1>
-          <p className="text-lg text-muted-foreground">
-            {s.role === "a"
-              ? "המשחק ייפתח כאן לבד ברגע שגרואו יאשר את התשלום. בדף התשלום צריך לכתוב את אותו מייל שכתבתם כאן."
-              : "המשחק ייפתח אחרי שהצד השני ישלם."}
-          </p>
-          {s.role === "a" && (
-            <a href={GROW_PAYMENT_LINK} className="block text-gold underline">
-              לדף התשלום
-            </a>
-          )}
-        </div>
-      </Shell>
-    );
+  const set = s.paid ? getSet(s.version) : TRIAL_SET;
   if (s.results && otherDoneNotice.show)
     return (
       <Shell className="justify-center text-center">
@@ -127,7 +118,8 @@ function Play() {
         myTop={s.results.myTop}
         theirTop={s.results.theirTop}
         feedbackSent={s.feedbackSent}
-        set={getSet(s.version)}
+        set={set}
+        checkoutPending={s.checkoutPending}
         gameId={gameId}
         token={token}
       />
@@ -147,7 +139,7 @@ function Play() {
       </Shell>
     );
 
-  return <Questionnaire gameId={gameId} token={token} state={s} onDone={() => {
+  return <Questionnaire key={s.stage} gameId={gameId} token={token} state={s} set={set} onDone={() => {
         // Finishing second means the results open right away, with no "other side finished" alert.
         if (s.otherDone) otherDoneNotice.dismiss();
         query.refetch();
@@ -250,16 +242,17 @@ function InviteButtons({ gameId, token, name }: { gameId: string; token: string;
   );
 }
 
-function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token: string; state: GameState; onDone: () => void }) {
-  const key = `alexis:${gameId}:${state.role}`;
-  const set = getSet(state.version);
+function Questionnaire({ gameId, token, state, set, onDone }: { gameId: string; token: string; state: GameState; set: QuestionSet; onDone: () => void }) {
+  const key = `alexis:${gameId}:${state.role}:${state.stage}`;
   const { rounds: ROUNDS, questions: QUESTIONS, total: TOTAL } = set;
   const STEPS = useMemo(() => buildSteps(set.rounds), [set]);
   const [answers, setAnswers] = useState<(Answer | null)[]>(() => Array(TOTAL).fill(null));
   const [shareHealth, setShareHealth] = useState(false);
   const [top, setTop] = useState<number[]>([]);
   const [step, setStep] = useState(0);
-  const [pre, setPre] = useState<"invite" | "welcome" | null>(state.role === "a" ? "invite" : "welcome");
+  const [pre, setPre] = useState<"invite" | "welcome" | "unlocked" | null>(
+    state.stage === "full" && state.playedTrial ? "unlocked" : state.role === "a" ? "invite" : "welcome",
+  );
   const [hydrated, setHydrated] = useState(false);
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState("");
@@ -299,6 +292,19 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
           <button onClick={() => setPre(null)} className="pt-4 text-gold underline underline-offset-4">
             שלחתי – אני מתחיל/ה לענות
           </button>
+        </div>
+      </Shell>
+    );
+
+  if (pre === "unlocked")
+    return (
+      <Shell className="justify-center text-center">
+        <Brand />
+        <div className="animate-rise space-y-6">
+          <Sparkles className="mx-auto h-10 w-10 text-gold" />
+          <h1 className="font-display text-4xl leading-tight">המשחק המלא נפתח</h1>
+          <p className="text-lg">עכשיו השאלות המעמיקות. {TOTAL} שאלות, ובסוף התאמה וסיכום חדשים לשניכם.</p>
+          <GoldButton onClick={() => setPre(null)}>ממשיכים</GoldButton>
         </div>
       </Shell>
     );
@@ -437,13 +443,13 @@ function Questionnaire({ gameId, token, state, onDone }: { gameId: string; token
   // review
   const missing = answers.findIndex((a) => a === null);
   const hasPrivate = QUESTIONS.some((qq, i) => qq.private && isUsable(qq, answers[i]));
-  const needTop = set.id === "v2";
+  const needTop = set.id === "v2" && !set.trial;
   const topChoices = QUESTIONS.filter((qq) => !qq.private);
   return (
     <Shell>
       {header}
       <div className="animate-rise flex flex-1 flex-col justify-center space-y-6 text-center">
-        <h2 className="font-display text-4xl">זהו, סיימת את כל השאלות</h2>
+        <h2 className="font-display text-4xl">{set.trial ? "סיימת את שאלות הפתיחה" : "זהו, סיימת את כל השאלות"}</h2>
         <p className="text-muted-foreground">אחרי השליחה אי אפשר לשנות תשובות. אפשר עוד לחזור אחורה ולתקן.</p>
         {missing >= 0 && (
           <button onClick={() => setStep(STEPS.findIndex((s) => s.type === "q" && s.i === missing))} className="text-gold underline">
@@ -529,9 +535,11 @@ function Results({
   theirTop,
   feedbackSent,
   set,
+  checkoutPending,
   gameId,
   token,
 }: {
+  checkoutPending: boolean;
   myTop: number[];
   theirTop: number[];
   feedbackSent: boolean;
@@ -650,7 +658,11 @@ function Results({
       )}
 
       <PersonalSummaryCard gameId={gameId} token={token} other={other} />
-      <FeedbackCard gameId={gameId} token={token} sent={feedbackSent} />
+      {set.trial ? (
+        <UpgradeCard gameId={gameId} token={token} other={other} pending={checkoutPending} />
+      ) : (
+        <FeedbackCard gameId={gameId} token={token} sent={feedbackSent} />
+      )}
 
       {end && (
         <div className="glass my-10 rounded-2xl p-6 text-center font-display text-2xl leading-snug">
@@ -760,6 +772,103 @@ function FeedbackCard({ gameId, token, sent }: { gameId: string; token: string; 
         try { await send({ data: { gameId, token, stars, text } }); setDone(true); }
         catch { setErr("השליחה נכשלה, נסו שוב"); setBusy(false); }
       }}>{busy ? "שולחים…" : "שליחת חוות דעת"}</GoldButton>
+    </section>
+  );
+}
+
+/** End of the free stage: pay with Grow (or enter an access code) to open the deeper questions for both players. */
+function UpgradeCard({ gameId, token, other, pending }: { gameId: string; token: string; other: string; pending: boolean }) {
+  const checkout = useServerFn(startCheckout);
+  const redeem = useServerFn(redeemCode);
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [showCode, setShowCode] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  const pay = async () => {
+    const cleaned = cleanEmail(email);
+    if (!looksLikeEmail(cleaned)) {
+      setErr("כתבו כתובת מייל תקינה. צריך להשתמש באותו מייל גם בדף התשלום.");
+      return;
+    }
+    setBusy(true);
+    setErr("");
+    try {
+      const r = await checkout({ data: { gameId, token, email: cleaned } });
+      if (r.error) {
+        setErr(r.error);
+        setBusy(false);
+        return;
+      }
+      // Grow returns the buyer to /paid, which sends them back into this game.
+      savePendingGame(gameId, token);
+      window.location.href = GROW_PAYMENT_LINK;
+    } catch {
+      setErr("משהו השתבש, נסו שוב");
+      setBusy(false);
+    }
+  };
+
+  const useCode = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      const r = await redeem({ data: { gameId, token, code } });
+      if (r.error) setErr(r.error);
+    } catch {
+      setErr("משהו השתבש, נסו שוב");
+    }
+    setBusy(false);
+  };
+
+  return (
+    <section className="glass animate-rise mt-10 space-y-4 rounded-2xl border border-gold/40 p-6 text-center">
+      <h2 className="font-display text-3xl">רוצים להעמיק?</h2>
+      <p className="text-muted-foreground">
+        השאלות המעמיקות: זוגיות, כסף, ילדים, אורח חיים ועוד. {PRICE_ILS} ש״ח פותחים את המשחק המלא לך ול{other}, עם התאמה וסיכום חדשים בסוף.
+      </p>
+      {pending && (
+        <p className="rounded-xl bg-gold/10 p-3 text-sm">
+          מחכים לאישור התשלום מגרואו. המשחק המלא ייפתח כאן לבד ברגע שהתשלום יאושר.
+        </p>
+      )}
+      <input
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        type="email"
+        dir="ltr"
+        autoComplete="email"
+        maxLength={120}
+        placeholder="name@example.com"
+        aria-label="כתובת מייל"
+        className="glass w-full rounded-xl px-4 py-4 text-center text-lg text-foreground outline-none focus:ring-2 focus:ring-ring"
+      />
+      <p className="text-xs text-muted-foreground">השתמשו <strong>באותו מייל</strong> גם בדף התשלום. אחרי התשלום תחזרו ישר למשחק.</p>
+      <GoldButton disabled={busy} onClick={pay}>
+        {busy ? "עוברים לתשלום…" : `לתשלום ${PRICE_ILS} ש״ח`}
+      </GoldButton>
+      {showCode ? (
+        <div className="flex gap-2">
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            inputMode="numeric"
+            maxLength={20}
+            placeholder="קוד כניסה"
+            aria-label="קוד כניסה"
+            className="glass min-w-0 flex-1 rounded-xl px-4 py-3 text-center tracking-widest text-foreground outline-none focus:ring-2 focus:ring-ring"
+          />
+          <GhostButton disabled={busy || !code.trim()} onClick={useCode} className="w-auto px-5">
+            אישור
+          </GhostButton>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setShowCode(true)} className="text-sm text-gold underline underline-offset-4">
+          יש לי קוד
+        </button>
+      )}
+      {err && <p className="text-sm text-destructive">{err}</p>}
     </section>
   );
 }

@@ -204,7 +204,15 @@ export const LEGACY_ROUNDS: Round[] = [
   },
 ];
 
-export type QuestionSet = { id: "v2" | "legacy"; unit: string; rounds: Round[]; questions: Question[]; total: number };
+export type QuestionSet = {
+  id: "v2" | "legacy";
+  unit: string;
+  rounds: Round[];
+  questions: Question[];
+  total: number;
+  /** The free first stage: only the first FREE_COUNT questions. */
+  trial?: boolean;
+};
 
 const makeSet = (id: QuestionSet["id"], unit: string, rounds: Round[]): QuestionSet => {
   const questions = rounds.flatMap((r) => r.questions);
@@ -214,6 +222,28 @@ const makeSet = (id: QuestionSet["id"], unit: string, rounds: Round[]): Question
 export const CURRENT_SET = makeSet("v2", "פרק", ROUNDS);
 export const LEGACY_SET = makeSet("legacy", "סבב", LEGACY_ROUNDS);
 export const getSet = (id: QuestionSet["id"]) => (id === "legacy" ? LEGACY_SET : CURRENT_SET);
+
+/**
+ * The free stage: a short warm-up both players answer before paying.
+ * Placeholder questions for now; the real ones will be written later.
+ */
+const FREE_ROUNDS: Round[] = [
+  {
+    number: 1,
+    title: "היכרות ראשונה",
+    intro: "חמש שאלות קלילות כדי להתחיל. בחרו את התשובה שהכי מתארת אתכם.",
+    questions: [
+      q(101, "מה הבילוי המושלם שלך בערב חופשי?", "ערב חופשי", ["ערב בבית עם סדרה", "מסעדה טובה", "יציאה עם חברים", "טיול בטבע", "הופעה או מסיבה"], { nominal: true }),
+      q(102, "אתה יותר טיפוס של בוקר או של לילה?", "בוקר או לילה", ["טיפוס של בוקר", "טיפוס של לילה", "תלוי ביום"], { nominal: true }),
+      q(103, "איך נראית החופשה החלומית שלך?", "חופשה חלומית", ["חוף ים ושמש", "עיר גדולה בחו״ל", "טבע והרים", "בבית, בלי לזוז"], { nominal: true }),
+      q(104, "כמה חשוב לך הומור אצל בן או בת הזוג?", "הומור", ["מאוד חשוב", "חשוב", "פחות חשוב"]),
+      q(105, "כלבים או חתולים?", "חיות מחמד", ["כלבים", "חתולים", "גם וגם", "בלי חיות"], { nominal: true }),
+    ],
+  },
+];
+
+export const FREE_COUNT = FREE_ROUNDS.flatMap((r) => r.questions).length;
+export const TRIAL_SET: QuestionSet = { ...makeSet("v2", "פרק", FREE_ROUNDS), trial: true };
 
 export const QUESTIONS: Question[] = CURRENT_SET.questions;
 export const TOTAL = QUESTIONS.length;

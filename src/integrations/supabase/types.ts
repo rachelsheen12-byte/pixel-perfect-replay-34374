@@ -21,6 +21,11 @@ export type Database = {
           buyer_name: string | null
           buyer_email: string | null
           buyer_phone: string | null
+          checkout_at: string | null
+          trial_a_at: string | null
+          trial_b_at: string | null
+          trial_answers_a: Json | null
+          trial_answers_b: Json | null
           created_at: string
           done_a_at: string | null
           done_b_at: string | null
@@ -43,6 +48,11 @@ export type Database = {
           buyer_name?: string | null
           buyer_email?: string | null
           buyer_phone?: string | null
+          checkout_at?: string | null
+          trial_a_at?: string | null
+          trial_b_at?: string | null
+          trial_answers_a?: Json | null
+          trial_answers_b?: Json | null
           created_at?: string
           done_a_at?: string | null
           done_b_at?: string | null
@@ -65,6 +75,11 @@ export type Database = {
           buyer_name?: string | null
           buyer_email?: string | null
           buyer_phone?: string | null
+          checkout_at?: string | null
+          trial_a_at?: string | null
+          trial_b_at?: string | null
+          trial_answers_a?: Json | null
+          trial_answers_b?: Json | null
           created_at?: string
           done_a_at?: string | null
           done_b_at?: string | null

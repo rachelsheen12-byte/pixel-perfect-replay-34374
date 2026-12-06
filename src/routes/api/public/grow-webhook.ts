@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PRICE_ILS } from "@/lib/grow";
+import { cleanEmail } from "@/lib/email";
 
 function safeEqual(a: string, b: string) {
   if (!a || a.length !== b.length) return false;
@@ -9,7 +10,7 @@ function safeEqual(a: string, b: string) {
 }
 
 // Grow notifies here after a payment. Accepted only with ?key=<GROW_WEBHOOK_KEY>
-// or Grow's own body "webhookKey" equal to GROW_WEBHOOK_TOKEN. Matches the newest unpaid game by the payer's email.
+// or Grow's own body "webhookKey" equal to GROW_WEBHOOK_TOKEN. Matches the newest unpaid checkout by the payer's email.
 export const Route = createFileRoute("/api/public/grow-webhook")({
   server: {
     handlers: {
@@ -47,26 +48,30 @@ export const Route = createFileRoute("/api/public/grow-webhook")({
         const sum = Number(body["sum"] ?? body["paymentSum"] ?? "0");
         if (!(sum >= PRICE_ILS)) return new Response("ok");
         const tx = (body["transactionId"] ?? body["transactionCode"] ?? body["asmachta"] ?? "").slice(0, 100);
-        const email = (body["payerEmail"] ?? body["email"] ?? body["Email"] ?? body["payer_email"] ?? "").trim().toLowerCase();
+        const email = cleanEmail(body["payerEmail"] ?? body["email"] ?? body["Email"] ?? body["payer_email"] ?? "");
         const phone = (body["payerPhone"] ?? body["phone"] ?? "").replace(/[^\d]/g, "").replace(/^972/, "0");
         if (!tx) return new Response("ok");
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: dup } = await supabaseAdmin.from("games").select("id").eq("grow_transaction_id", tx).maybeSingle();
         if (dup) return new Response("ok");
-        // Match by the email the player typed before paying (newest unpaid game with it, last 24 hours).
-        const unpaid = (minutes: number) => supabaseAdmin.from("games").select("id").eq("paid", false)
-          .gte("created_at", new Date(Date.now() - minutes * 60 * 1000).toISOString())
-          .order("created_at", { ascending: false }).limit(1);
-        let g = email ? (await unpaid(24 * 60).eq("buyer_email", email).maybeSingle()).data : null;
-        if (!g && phone) g = (await unpaid(24 * 60).eq("buyer_phone", phone).maybeSingle()).data;
+        // Match by the email the player typed before going to Grow (newest unpaid checkout with it, last 24 hours).
+        const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+        let g = email
+          ? (await supabaseAdmin.from("games").select("id").eq("paid", false).eq("buyer_email", email)
+              .gte("checkout_at", since).order("checkout_at", { ascending: false }).limit(1).maybeSingle()).data
+          : null;
+        if (!g && phone)
+          g = (await supabaseAdmin.from("games").select("id").eq("paid", false).eq("buyer_phone", phone)
+            .gte("created_at", since).order("created_at", { ascending: false }).limit(1).maybeSingle()).data;
         if (!g) {
           // Field names only, never values: shows which email field Grow sent if matching fails.
           console.warn("Grow payment with no matching game", { hasEmail: !!email, fields: Object.keys(body) });
           return new Response("ok");
         }
         await supabaseAdmin.from("games")
-          .update({ paid: true, paid_at: new Date().toISOString(), grow_transaction_id: tx })
+          // The free-stage summaries are cleared so the full game gets its own.
+          .update({ paid: true, paid_at: new Date().toISOString(), grow_transaction_id: tx, summary_a: null, summary_b: null })
           .eq("id", g.id).eq("paid", false);
         return new Response("ok");
       },
