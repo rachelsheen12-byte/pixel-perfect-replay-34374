@@ -4,11 +4,16 @@ import { NOT_SHARED, TRIAL_SET, getSet, validAnswers, type Answer, type Question
 import { sharedItems, type PersonalSummary } from "@/lib/summary";
 import { cleanEmail, looksLikeEmail } from "@/lib/email";
 
-/** Old games keep a plain answer array (38-question set); new games store { v: 2, answers, shareHealth }. */
-type Stored = number[] | { v: 2; answers: Answer[]; shareHealth: boolean; top?: number[] } | null;
+/**
+ * Old games keep a plain answer array (38-question set); later games store { v, answers, shareHealth, top }.
+ * v: 2 = the 30-question set, v: 3 = the current 25-question set. A game keeps the set its first full answers used.
+ */
+type Stored = number[] | { v: 2 | 3; answers: Answer[]; shareHealth: boolean; top?: number[] } | null;
 
-function versionOf(...stored: unknown[]) {
-  return stored.some((x) => Array.isArray(x)) ? ("legacy" as const) : ("v2" as const);
+function versionOf(...stored: unknown[]): QuestionSet["id"] {
+  if (stored.some((x) => Array.isArray(x))) return "legacy";
+  if (stored.some((x) => !!x && typeof x === "object" && (x as { v?: number }).v === 2)) return "v2";
+  return "v3";
 }
 
 function unpack(x: unknown) {
@@ -97,7 +102,7 @@ export const getGameState = createServerFn({ method: "POST" })
     const isA = role === "a";
     // Before payment the players are in the free stage; after it, in the full game.
     const stage = paid ? ("full" as const) : ("trial" as const);
-    const version = paid ? versionOf(g.answers_a, g.answers_b) : ("v2" as const);
+    const version = paid ? versionOf(g.answers_a, g.answers_b) : ("v3" as const);
     const myDone = paid ? !!(isA ? g.done_a_at : g.done_b_at) : !!(isA ? g.trial_a_at : g.trial_b_at);
     const otherDone = paid ? !!(isA ? g.done_b_at : g.done_a_at) : !!(isA ? g.trial_b_at : g.trial_a_at);
     const mineRaw = paid ? (isA ? g.answers_a : g.answers_b) : isA ? g.trial_answers_a : g.trial_answers_b;
@@ -250,7 +255,7 @@ export const submitAnswers = createServerFn({ method: "POST" })
     if (g[doneCol]) throw new Error("התשובות כבר נשלחו");
     const version = versionOf(g.answers_a, g.answers_b);
     if (!validAnswers(getSet(version), data.answers)) throw new Error("התשובות אינן תקינות");
-    const stored = version === "legacy" ? data.answers : { v: 2, answers: data.answers, shareHealth: !!data.shareHealth, top: [...new Set(data.top ?? [])] };
+    const stored = version === "legacy" ? data.answers : { v: version === "v2" ? 2 : 3, answers: data.answers, shareHealth: !!data.shareHealth, top: [...new Set(data.top ?? [])] };
     const patch =
       role === "a"
         ? { answers_a: stored, done_a_at: new Date().toISOString() }
