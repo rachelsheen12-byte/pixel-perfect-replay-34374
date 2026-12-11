@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CURRENT_SET,
   LEGACY_SET,
+  V2_SET,
   QUESTIONS,
   ROUNDS,
   SKIPPED,
@@ -12,24 +13,24 @@ import {
   validAnswers,
 } from "@/lib/questions";
 
-const byId = (id: number) => QUESTIONS.find((q) => q.id === id)!;
+const byId = (id: number) => V2_SET.questions.find((q) => q.id === id)!;
 const legacyById = (id: number) => LEGACY_SET.questions.find((q) => q.id === id)!;
 
-describe("new questionnaire", () => {
+describe("30-question games (v2)", () => {
   it("has 30 questions in 6 chapters, in order", () => {
-    expect(QUESTIONS.length).toBe(30);
-    expect(ROUNDS.length).toBe(6);
-    expect(QUESTIONS.map((q) => q.id)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
+    expect(V2_SET.total).toBe(30);
+    expect(V2_SET.rounds.length).toBe(6);
+    expect(V2_SET.questions.map((q) => q.id)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
   });
   it("questions 9, 10, 20, 24, 25, 27 can be skipped", () =>
-    expect(QUESTIONS.filter((q) => q.optional).map((q) => q.id)).toEqual([9, 10, 20, 24, 25, 27]));
-  it("only education allows several answers", () => expect(QUESTIONS.filter((q) => q.multi).map((q) => q.id)).toEqual([8]));
+    expect(V2_SET.questions.filter((q) => q.optional).map((q) => q.id)).toEqual([9, 10, 20, 24, 25, 27]));
+  it("only education allows several answers", () => expect(V2_SET.questions.filter((q) => q.multi).map((q) => q.id)).toEqual([8]));
   it("health and emotional answers never count in the match", () => {
     const a = Array(30).fill(0);
     const b = [...a];
     b[23] = 2;
     b[24] = 2;
-    const ids = compare(a, b).map((x) => x.question.id);
+    const ids = compare(a, b, V2_SET).map((x) => x.question.id);
     expect(ids).not.toContain(24);
     expect(ids).not.toContain(25);
   });
@@ -38,19 +39,30 @@ describe("new questionnaire", () => {
     const b = [...a];
     b[8] = SKIPPED;
     b[9] = 3; // מעדיף לא לענות
-    const ids = compare(a, b).map((x) => x.question.id);
+    const ids = compare(a, b, V2_SET).map((x) => x.question.id);
     expect(ids).not.toContain(9);
     expect(ids).not.toContain(10);
   });
   it("a skip is refused on a required question", () => {
     const a: number[] = Array(30).fill(0);
     a[7] = [0] as unknown as number;
-    expect(validAnswers(CURRENT_SET, a)).toBe(true);
+    expect(validAnswers(V2_SET, a)).toBe(true);
     a[0] = SKIPPED;
-    expect(validAnswers(CURRENT_SET, a)).toBe(false);
+    expect(validAnswers(V2_SET, a)).toBe(false);
   });
   it("serious relationship vs casual is don't-skip", () => expect(classify(byId(2), 0, 2)).toBe("skip"));
   it("same education choices are common ground", () => expect(classify(byId(8), [2, 3], [3, 2])).toBe("common"));
+});
+
+describe("current 25-question game (v3)", () => {
+  it("has 25 questions in 5 chapters", () => {
+    expect(QUESTIONS.length).toBe(25);
+    expect(ROUNDS.length).toBe(5);
+    expect(new Set(QUESTIONS.map((q) => q.id)).size).toBe(25);
+  });
+  it("has no health questions any more", () => expect(QUESTIONS.some((q) => q.private)).toBe(false));
+  it("car is a plain yes or no", () => expect(QUESTIONS.find((q) => q.id === 31)?.options).toEqual(["כן", "לא"]));
+  it("all-first answers are valid", () => expect(validAnswers(CURRENT_SET, QUESTIONS.map((q) => (q.multi ? [0] : 0)))).toBe(true));
 });
 
 describe("old 38-question games", () => {
@@ -78,18 +90,18 @@ import { sharedItems } from "@/lib/summary";
 describe("personal AI summary input", () => {
   const all = Array(30).fill(0);
   it("leaves out health answers when one side did not share", () => {
-    const topics = sharedItems(CURRENT_SET, all, true, all, false).map((x) => x.question);
+    const topics = sharedItems(V2_SET, all, true, all, false).map((x) => x.question);
     expect(topics).not.toContain(byId(24).text);
     expect(topics).not.toContain(byId(25).text);
   });
   it("includes health answers when both shared", () => {
-    const topics = sharedItems(CURRENT_SET, all, true, all, true).map((x) => x.question);
+    const topics = sharedItems(V2_SET, all, true, all, true).map((x) => x.question);
     expect(topics).toContain(byId(24).text);
   });
   it("leaves out skipped answers", () => {
     const b = [...all];
     b[8] = SKIPPED;
-    expect(sharedItems(CURRENT_SET, all, true, b, true).map((x) => x.question)).not.toContain(byId(9).text);
+    expect(sharedItems(V2_SET, all, true, b, true).map((x) => x.question)).not.toContain(byId(9).text);
   });
 });
 

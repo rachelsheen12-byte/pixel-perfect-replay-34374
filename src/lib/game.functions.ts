@@ -4,12 +4,27 @@ import { NOT_SHARED, TRIAL_SET, getSet, validAnswers, type Answer, type Question
 import { sharedItems, type PersonalSummary } from "@/lib/summary";
 import { cleanEmail, looksLikeEmail } from "@/lib/email";
 
-/** Old games keep a plain answer array (38-question set); new games store { v: 2, answers, shareHealth }. */
-type Stored = number[] | { v: 2; answers: Answer[]; shareHealth: boolean; top?: number[] } | null;
+/**
+ * Old games keep a plain answer array (38-question set); later games store { v, answers, shareHealth }:
+ * v 2 is the 30-question set, v 3 the current 25-question set.
+ */
+type Stored = number[] | { v: 2 | 3; answers: Answer[]; shareHealth: boolean; top?: number[] } | null;
 
+const vOf = (x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? (x as { v?: number }).v : undefined);
+
+/** The full-game set a game uses: decided by what was already stored, the current set when nothing was. */
 function versionOf(...stored: unknown[]) {
-  return stored.some((x) => Array.isArray(x)) ? ("legacy" as const) : ("v2" as const);
+  if (stored.some((x) => Array.isArray(x))) return "legacy" as const;
+  if (stored.some((x) => vOf(x) === 2)) return "v2" as const;
+  return "v3" as const;
 }
+
+/** The free-stage set: answers stored as v 2 were given on the first placeholder questions. */
+function trialVersionOf(...stored: unknown[]) {
+  return stored.some((x) => vOf(x) === 2) ? ("trial-old" as const) : ("trial" as const);
+}
+
+const STORE_V = { legacy: 3, v2: 2, v3: 3, trial: 3, "trial-old": 2 } as const;
 
 function unpack(x: unknown) {
   const s = x as Stored;
@@ -70,8 +85,8 @@ export const createTestGame = createServerFn({ method: "POST" })
     const now = new Date().toISOString();
     const { error } = await supabaseAdmin.from("games").insert({
       id, name_a: "בדיקה א", name_b: "בדיקה ב", token_a, token_b: rid(24), paid: false,
-      trial_answers_a: { v: 2, answers: pick(), shareHealth: false, top: [] },
-      trial_answers_b: { v: 2, answers: pick(), shareHealth: false, top: [] },
+      trial_answers_a: { v: 3, answers: pick(), shareHealth: false, top: [] },
+      trial_answers_b: { v: 3, answers: pick(), shareHealth: false, top: [] },
       trial_a_at: now, trial_b_at: now,
     });
     if (error) throw new Error(`לא הצלחנו ליצור משחק בדיקה (${error.code || error.message})`);
@@ -97,7 +112,7 @@ export const getGameState = createServerFn({ method: "POST" })
     const isA = role === "a";
     // Before payment the players are in the free stage; after it, in the full game.
     const stage = paid ? ("full" as const) : ("trial" as const);
-    const version = paid ? versionOf(g.answers_a, g.answers_b) : ("v2" as const);
+    const version = paid ? versionOf(g.answers_a, g.answers_b) : trialVersionOf(g.trial_answers_a, g.trial_answers_b);
     const myDone = paid ? !!(isA ? g.done_a_at : g.done_b_at) : !!(isA ? g.trial_a_at : g.trial_b_at);
     const otherDone = paid ? !!(isA ? g.done_b_at : g.done_a_at) : !!(isA ? g.trial_b_at : g.trial_a_at);
     const mineRaw = paid ? (isA ? g.answers_a : g.answers_b) : isA ? g.trial_answers_a : g.trial_answers_b;
@@ -123,7 +138,7 @@ export const getGameState = createServerFn({ method: "POST" })
       results: bothDone
         ? {
             mine: mine.answers,
-            theirs: hidePrivate(theirs.answers, theirs.shareHealth, paid ? getSet(version) : TRIAL_SET),
+            theirs: hidePrivate(theirs.answers, theirs.shareHealth, getSet(version)),
             myShare: mine.shareHealth,
             theirShare: theirs.shareHealth,
             myTop: mine.top,
@@ -179,7 +194,7 @@ export const getPersonalSummary = createServerFn({ method: "POST" })
     const saved = summaryShape.safeParse(g[col]);
     if (saved.success && !data.refresh) return { summary: saved.data, error: null };
 
-    const set = trial ? TRIAL_SET : getSet(versionOf(g.answers_a, g.answers_b));
+    const set = getSet(trial ? trialVersionOf(g.trial_answers_a, g.trial_answers_b) : versionOf(g.answers_a, g.answers_b));
     const a = trial ? g.trial_answers_a : g.answers_a;
     const b = trial ? g.trial_answers_b : g.answers_b;
     const mine = unpack(role === "a" ? a : b);
@@ -238,8 +253,9 @@ export const submitAnswers = createServerFn({ method: "POST" })
       // Free stage: the short first set of questions.
       const col = role === "a" ? "trial_a_at" : "trial_b_at";
       if (g[col]) throw new Error("התשובות כבר נשלחו");
-      if (!validAnswers(TRIAL_SET, data.answers)) throw new Error("התשובות אינן תקינות");
-      const stored = { v: 2, answers: data.answers, shareHealth: !!data.shareHealth, top: [] };
+      const tv = trialVersionOf(g.trial_answers_a, g.trial_answers_b);
+      if (!validAnswers(getSet(tv), data.answers)) throw new Error("התשובות אינן תקינות");
+      const stored = { v: STORE_V[tv], answers: data.answers, shareHealth: !!data.shareHealth, top: [] };
       const now = new Date().toISOString();
       const patch = role === "a" ? { trial_answers_a: stored, trial_a_at: now } : { trial_answers_b: stored, trial_b_at: now };
       const { error } = await supabaseAdmin.from("games").update(patch).eq("id", g.id).is(col, null);
@@ -250,7 +266,7 @@ export const submitAnswers = createServerFn({ method: "POST" })
     if (g[doneCol]) throw new Error("התשובות כבר נשלחו");
     const version = versionOf(g.answers_a, g.answers_b);
     if (!validAnswers(getSet(version), data.answers)) throw new Error("התשובות אינן תקינות");
-    const stored = version === "legacy" ? data.answers : { v: 2, answers: data.answers, shareHealth: !!data.shareHealth, top: [...new Set(data.top ?? [])] };
+    const stored = version === "legacy" ? data.answers : { v: STORE_V[version], answers: data.answers, shareHealth: !!data.shareHealth, top: [...new Set(data.top ?? [])] };
     const patch =
       role === "a"
         ? { answers_a: stored, done_a_at: new Date().toISOString() }

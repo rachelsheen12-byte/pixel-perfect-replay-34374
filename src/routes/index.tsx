@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { useServerFn } from "@tanstack/react-start";
 import { Brand, GoldButton, Shell } from "@/components/alexis";
@@ -34,6 +34,17 @@ function Index() {
 function Home() {
   const [step, setStep] = useState<"home" | "names">("home");
   const [nameA, setNameA] = useState("");
+  // A returning player's name is remembered on this device, so only the other person's name is asked.
+  const [editName, setEditName] = useState(true);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("alexis:myname");
+      if (saved) {
+        setNameA(saved);
+        setEditName(false);
+      }
+    } catch {}
+  }, []);
   const [nameB, setNameB] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -49,6 +60,9 @@ function Home() {
     setErr("");
     try {
       const g = await create({ data: { nameA, nameB } });
+      try {
+        localStorage.setItem("alexis:myname", nameA.trim().slice(0, 40));
+      } catch {}
       navigate({ to: "/play/$gameId", params: { gameId: g.id }, search: { t: g.tokenA } });
     } catch (e) {
       console.error("[createGame]", e);
@@ -92,7 +106,16 @@ function Home() {
     <Shell className="justify-center">
       <Brand />
       <div className="animate-rise space-y-6">
-        <Field label="מה השם שלך?" value={nameA} onChange={setNameA} />
+        {editName || !nameA.trim() ? (
+          <Field label="מה השם שלך?" value={nameA} onChange={setNameA} />
+        ) : (
+          <p className="text-center text-muted-foreground">
+            משחקים בתור <b className="text-foreground">{nameA}</b> ·{" "}
+            <button type="button" onClick={() => setEditName(true)} className="text-gold underline underline-offset-4">
+              שינוי שם
+            </button>
+          </p>
+        )}
         <Field label="מה השם של האדם שאיתו את/ה משחק/ת?" value={nameB} onChange={setNameB} />
 
         <div className="glass space-y-3 rounded-2xl p-5 text-center">

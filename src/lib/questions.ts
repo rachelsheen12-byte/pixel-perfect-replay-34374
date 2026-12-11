@@ -40,7 +40,8 @@ const q = (
 
 const YES_NO = ["כן", "לא"];
 
-export const ROUNDS: Round[] = [
+/** The 30-question set (v2); kept so games played on it still open correctly. */
+export const V2_ROUNDS: Round[] = [
   {
     number: 1,
     title: "דייטים, זוגיות ואהבה",
@@ -99,6 +100,66 @@ export const ROUNDS: Round[] = [
   },
   {
     number: 6,
+    title: "השקפות ובילויים",
+    questions: [
+      q(26, "איך אתה מגדיר את עצמך מבחינה דתית?", "דת ומסורת", ["חילוני", "מסורתי", "דתי", "חרדי", "אחר"], { values: [0, 1, 2, 3, 1] }),
+      q(27, "מה ההשקפה הפוליטית שלך?", "פוליטיקה", ["שמאל", "מרכז", "ימין", "לא מתעניין בפוליטיקה", DECLINE], { nominal: true, optional: true }),
+      q(28, "מה היחס שלך לחיות מחמד?", "חיות מחמד", ["יש לי חיית מחמד", "אין לי, אבל אוהב חיות", "מעדיף בלי חיות בבית", "אלרגי לחיות"], { values: [0, 1, 2, 3] }),
+      q(29, "איך אתה הכי אוהב לבלות?", "סגנון בילוי", ["מסיבות ומועדונים", "מסעדות ובתי קפה", "טבע וטיולים", "ערב רגוע בבית"], { nominal: true }),
+      q(30, "כמה רחוק אתה מוכן לנסוע בשביל קשר?", "מרחק", ["רק קרוב אליי, באותה עיר", "עד שעה נסיעה", "לכל מקום בארץ", "גם מעבר לים"]),
+    ],
+  },
+];
+
+/** The current full game (v3): 25 questions in 5 chapters. */
+export const ROUNDS: Round[] = [
+  {
+    number: 1,
+    title: "דייטים, זוגיות ואהבה",
+    intro: "בחרו את התשובה שהכי מתארת אתכם. אין תשובות נכונות או לא נכונות. המטרה היא להכיר באמת, עוד לפני שנפגשים.",
+    questions: [
+      q(1, "מי לדעתך צריך לשלם בדייט הראשון?", "מי משלם בדייט הראשון", ["הגבר משלם", "האישה משלמת", "חצי־חצי", "מי שהזמין משלם", "מחליטים יחד"], { nominal: true }),
+      q(2, "איזה קשר אתה מחפש כרגע?", "סוג הקשר", ["זוגיות רצינית עם כוונה לחיים משותפים", "זוגיות רצינית, אבל בלי לחץ", "קשר קליל ולא מחייב", "חברות ובילויים, ונראה לאן זה מתקדם", "עדיין לא החלטתי"], { values: [0, 1, 3, 2, 1.5], critical: true }),
+      q(3, "מהי תפיסת הזוגיות שלך?", "תפיסת הזוגיות", ["זוגיות מונוגמית ובלעדית", "זוגיות פתוחה בהסכמה", "פוליאמוריה", "עדיין בוחן מה מתאים לי"], { values: [0, 2, 3, 1], critical: true }),
+    ],
+  },
+  {
+    number: 2,
+    title: "עבודה, כסף ועצמאות",
+    questions: [
+      q(5, "באילו שעות אתה עובד בדרך כלל?", "שעות עבודה", ["בעיקר בשעות היום", "בעיקר בשעות הלילה", "במשמרות משתנות", "שעות גמישות ללא סדר יום קבוע", "אינני עובד כרגע"], { nominal: true }),
+      q(6, "האם אתה עצמאי או שכיר?", "עצמאי או שכיר", ["עצמאי", "שכיר", "גם עצמאי וגם שכיר", "לא עובד כרגע"], { nominal: true }),
+      q(7, "העבודה שלך בעיקר:", "סוג העבודה", ["פיזית", "מנטלית / משרדית", "משלבת עבודה פיזית ומנטלית", "לא עובד כרגע"], { nominal: true }),
+      q(8, "מהי ההשכלה שלך?", "השכלה", ["השכלה תיכונית", "הכשרה מקצועית או תעודה", "תואר ראשון", "תואר שני ומעלה", "אוטודידקט – לומד בעיקר בעצמי", "אחר"], { multi: true }),
+      q(9, "איך היית מתאר את סוף החודש שלך?", "מצב כלכלי", ["סוגר את החודש בנוחות, ואפילו משאיר קצת בצד", "סוגר את החודש, פחות או יותר בדיוק", "לפעמים החודש קצת ארוך מהמשכורת", DECLINE], { optional: true }),
+      q(31, "האם יש לך רכב?", "רכב", YES_NO, { nominal: true }),
+      q(12, "זכית ב־10 מיליון ₪ בלוטו. מה תעשה קודם?", "זכייה בלוטו", ["אקנה בית", "אשקיע את הכסף", "אעזוב את העבודה ואטייל בעולם", "אעזור למשפחה ולחברים", "אפתח עסק או אגשים חלום", "אשלב כמה מהאפשרויות"], { nominal: true }),
+    ],
+  },
+  {
+    number: 3,
+    title: "ילדים ומשפחה",
+    questions: [
+      q(14, "האם יש לך ילדים?", "ילדים קיימים", ["אין לי ילדים", "כן, ילד אחד", "כן, שני ילדים", "כן, שלושה ילדים או יותר"]),
+      q(15, "האם אתה רוצה ילדים בעתיד?", "ילדים בעתיד", ["כן, בהחלט", "אולי, תלוי בבת הזוג ובנסיבות", "לא, אינני רוצה ילדים", "כבר יש לי ילדים ואינני רוצה נוספים", "עדיין לא החלטתי"], { values: [0, 1.5, 3, 3, 1.5], critical: true }),
+    ],
+  },
+  {
+    number: 4,
+    title: "אורח חיים והרגלים",
+    questions: [
+      q(16, "האם אתה עושה ספורט?", "ספורט", ["כמעט כל יום", "3–4 פעמים בשבוע", "פעם או פעמיים בשבוע", "לעיתים רחוקות", "בכלל לא"]),
+      q(17, "עד כמה אתה מקפיד על תזונה?", "תזונה", ["מקפיד מאוד על תזונה בריאה", "משתדל לאכול בריא רוב הזמן", "אוכל מה שבא לי, עם קצת מודעות", "לא מייחס חשיבות מיוחדת לתזונה"]),
+      q(18, "האם אתה מעשן?", "עישון", ["לא, מעולם לא עישנתי", "לא, הפסקתי לעשן", "כן, מדי פעם", "כן, באופן קבוע"], { values: [0, 0, 2, 3], critical: true }),
+      q(19, "האם אתה שותה אלכוהול?", "אלכוהול", ["בכלל לא", "באירועים מיוחדים בלבד", "מדי פעם, בבילויים", "כמה פעמים בשבוע", "כמעט בכל יום"]),
+      q(20, "האם אתה משתמש בסמים, כולל קנאביס (וויד)?", "סמים וקנאביס", YES_NO, { values: [0, 2], critical: true, optional: true }),
+      q(21, "האם אתה אוהב לבשל?", "בישול", YES_NO, { nominal: true }),
+      q(22, "האם יש לך תחביב קבוע?", "תחביב קבוע", YES_NO, { nominal: true }),
+      q(23, "האם יש לך קעקועים?", "קעקועים", YES_NO, { nominal: true }),
+    ],
+  },
+  {
+    number: 5,
     title: "השקפות ובילויים",
     questions: [
       q(26, "איך אתה מגדיר את עצמך מבחינה דתית?", "דת ומסורת", ["חילוני", "מסורתי", "דתי", "חרדי", "אחר"], { values: [0, 1, 2, 3, 1] }),
@@ -205,7 +266,7 @@ export const LEGACY_ROUNDS: Round[] = [
 ];
 
 export type QuestionSet = {
-  id: "v2" | "legacy";
+  id: "v3" | "v2" | "legacy" | "trial" | "trial-old";
   unit: string;
   rounds: Round[];
   questions: Question[];
@@ -219,15 +280,12 @@ const makeSet = (id: QuestionSet["id"], unit: string, rounds: Round[]): Question
   return { id, unit, rounds, questions, total: questions.length };
 };
 
-export const CURRENT_SET = makeSet("v2", "פרק", ROUNDS);
+export const CURRENT_SET = makeSet("v3", "פרק", ROUNDS);
+export const V2_SET = makeSet("v2", "פרק", V2_ROUNDS);
 export const LEGACY_SET = makeSet("legacy", "סבב", LEGACY_ROUNDS);
-export const getSet = (id: QuestionSet["id"]) => (id === "legacy" ? LEGACY_SET : CURRENT_SET);
 
-/**
- * The free stage: a short warm-up both players answer before paying.
- * Placeholder questions for now; the real ones will be written later.
- */
-const FREE_ROUNDS: Round[] = [
+/** The first free stage (placeholder questions); kept so free games already played on it still open. */
+const OLD_FREE_ROUNDS: Round[] = [
   {
     number: 1,
     title: "היכרות ראשונה",
@@ -242,8 +300,22 @@ const FREE_ROUNDS: Round[] = [
   },
 ];
 
+/** The free stage now: the five questions that matter most, taken from the full game. */
+const TRIAL_IDS = [2, 3, 15, 26, 18];
+const FREE_ROUNDS: Round[] = [
+  {
+    number: 1,
+    title: "חמש שאלות ראשונות",
+    intro: "חמש שאלות על מה שהכי משנה: סוג הקשר, בלעדיות, ילדים, דת ועישון. בחרו את התשובה שהכי מתארת אתכם.",
+    questions: TRIAL_IDS.map((id) => ROUNDS.flatMap((r) => r.questions).find((x) => x.id === id)!),
+  },
+];
+
 export const FREE_COUNT = FREE_ROUNDS.flatMap((r) => r.questions).length;
-export const TRIAL_SET: QuestionSet = { ...makeSet("v2", "פרק", FREE_ROUNDS), trial: true };
+export const TRIAL_SET: QuestionSet = { ...makeSet("trial", "פרק", FREE_ROUNDS), trial: true };
+export const OLD_TRIAL_SET: QuestionSet = { ...makeSet("trial-old", "פרק", OLD_FREE_ROUNDS), trial: true };
+export const getSet = (id: QuestionSet["id"]) =>
+  id === "legacy" ? LEGACY_SET : id === "v2" ? V2_SET : id === "trial" ? TRIAL_SET : id === "trial-old" ? OLD_TRIAL_SET : CURRENT_SET;
 
 export const QUESTIONS: Question[] = CURRENT_SET.questions;
 export const TOTAL = QUESTIONS.length;

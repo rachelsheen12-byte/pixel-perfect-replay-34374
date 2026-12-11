@@ -12,7 +12,6 @@ import { cleanEmail, looksLikeEmail } from "@/lib/email";
 import type { PersonalSummary } from "@/lib/summary";
 import {
   SKIPPED,
-  TRIAL_SET,
   answerText,
   compare,
   ending,
@@ -92,7 +91,7 @@ function Play() {
     );
 
   const s = query.data;
-  const set = s.paid ? getSet(s.version) : TRIAL_SET;
+  const set = getSet(s.version);
   if (s.results && otherDoneNotice.show)
     return (
       <Shell className="justify-center text-center">
@@ -218,25 +217,26 @@ function inviteUrl(gameId: string, token: string) {
 function InviteButtons({ gameId, token, name }: { gameId: string; token: string; name: string }) {
   const [copied, setCopied] = useState(false);
   const url = inviteUrl(gameId, token);
+  const text = `${name}, הזמנתי אותך למשחק של אלקסיס לפני שנפגשים. נכנסים ללינק ועונים על השאלות: ${url}`;
   const copy = async () => {
-    await navigator.clipboard.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-  const share = async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: "שווה לנו להיפגש?", text: `${name}, הזמנתי אותך למשחק של אלקסיס לפני שנפגשים`, url });
-      } catch {}
-    } else copy();
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {}
   };
   return (
     <div className="space-y-3">
-      <GoldButton onClick={share} className="flex items-center justify-center gap-2">
-        <Share2 className="h-5 w-5" /> שליחת הקישור
-      </GoldButton>
+      <a
+        href={`https://wa.me/?text=${encodeURIComponent(text)}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex w-full items-center justify-center gap-2 rounded-full bg-[#25d366] px-6 py-4 text-lg font-medium text-white shadow-lg transition active:scale-[0.98]"
+      >
+        <Share2 className="h-5 w-5" /> שליחה בוואטסאפ
+      </a>
       <GhostButton onClick={copy} className="flex items-center justify-center gap-2">
-        <Copy className="h-4 w-4" /> {copied ? "הועתק!" : "העתקת הקישור"}
+        <Copy className="h-4 w-4" /> {copied ? "ההזמנה הועתקה!" : "העתקת ההזמנה"}
       </GhostButton>
     </div>
   );
@@ -443,7 +443,7 @@ function Questionnaire({ gameId, token, state, set, onDone }: { gameId: string; 
   // review
   const missing = answers.findIndex((a) => a === null);
   const hasPrivate = QUESTIONS.some((qq, i) => qq.private && isUsable(qq, answers[i]));
-  const needTop = set.id === "v2" && !set.trial;
+  const needTop = (set.id === "v2" || set.id === "v3") && !set.trial;
   const topChoices = QUESTIONS.filter((qq) => !qq.private);
   return (
     <Shell>
