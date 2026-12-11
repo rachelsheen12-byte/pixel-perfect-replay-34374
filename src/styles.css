@@ -5,8 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-display: "Frank Ruhl Libre", serif;
-  --font-sans: "Heebo", system-ui, sans-serif;
+  --font-display: "Rubik", system-ui, sans-serif;
+  --font-sans: "Rubik", system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -37,34 +37,38 @@
 }
 
 :root {
-  --radius: 0.75rem;
-  --background: oklch(0.14 0.02 20);
-  --foreground: oklch(0.94 0.02 75);
-  --card: oklch(0.19 0.03 18);
-  --card-foreground: oklch(0.94 0.02 75);
-  --popover: oklch(0.19 0.03 18);
-  --popover-foreground: oklch(0.94 0.02 75);
-  --primary: oklch(0.8 0.11 78);
-  --primary-foreground: oklch(0.16 0.02 20);
-  --secondary: oklch(0.24 0.04 18);
-  --secondary-foreground: oklch(0.94 0.02 75);
-  --muted: oklch(0.22 0.03 18);
-  --muted-foreground: oklch(0.7 0.03 60);
-  --accent: oklch(0.38 0.12 15);
-  --accent-foreground: oklch(0.96 0.02 75);
-  --destructive: oklch(0.6 0.2 25);
-  --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.8 0.11 78 / 18%);
-  --input: oklch(0.8 0.11 78 / 25%);
-  --ring: oklch(0.8 0.11 78);
-  --gold: oklch(0.8 0.11 78);
-  --wine: oklch(0.45 0.15 15);
-  --sage: oklch(0.72 0.08 150);
-  --gradient-night: radial-gradient(ellipse at 50% -10%, oklch(0.32 0.1 15 / 0.9), transparent 60%),
-    radial-gradient(ellipse at 100% 100%, oklch(0.25 0.07 30 / 0.6), transparent 55%),
-    oklch(0.12 0.02 20);
-  --gradient-gold: linear-gradient(135deg, oklch(0.86 0.1 85), oklch(0.72 0.12 65));
-  --shadow-glow: 0 10px 40px -10px oklch(0.8 0.11 78 / 0.45);
+  /* Warm, fresh, primary colours: cream paper, tomato red, cobalt blue, sunflower yellow, navy ink.
+     Token names (gold, wine) are kept from the first design; gold is now the red accent, wine the blue. */
+  --radius: 1.1rem;
+  --background: #fbf3e4;
+  --foreground: #1d2147;
+  --card: #ffffff;
+  --card-foreground: #1d2147;
+  --popover: #ffffff;
+  --popover-foreground: #1d2147;
+  --primary: #e23d2d;
+  --primary-foreground: #ffffff;
+  --secondary: #eef3ff;
+  --secondary-foreground: #1d2147;
+  --muted: #f3ead8;
+  --muted-foreground: #636782;
+  --accent: #fff3b0;
+  --accent-foreground: #1d2147;
+  --destructive: #d02c1c;
+  --destructive-foreground: #ffffff;
+  --border: rgb(29 33 71 / 14%);
+  --input: rgb(29 33 71 / 22%);
+  --ring: #2a57d6;
+  --gold: #e23d2d;
+  --wine: #2a57d6;
+  --sage: #1f9a68;
+  --yellow: #ffe24d;
+  --gradient-night: radial-gradient(circle at 105% -5%, rgb(255 226 77 / 0.7) 0 120px, transparent 260px),
+    radial-gradient(circle at -8% 35%, rgb(42 87 214 / 0.16) 0 90px, transparent 220px),
+    radial-gradient(circle at 108% 85%, rgb(226 61 45 / 0.16) 0 110px, transparent 240px),
+    #fbf3e4;
+  --gradient-gold: linear-gradient(100deg, #e23d2d 0%, #ff6f61 45%, #2a57d6 100%);
+  --shadow-glow: 0 5px 0 #a6261a;
 }
 
 @layer base {
@@ -79,7 +83,7 @@
   }
 }
 
-@utility font-display { font-family: var(--font-display); }
+@utility font-display { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.01em; }
 @utility text-gold-gradient {
   background: var(--gradient-gold);
   -webkit-background-clip: text;
@@ -89,9 +93,9 @@
 @utility bg-gold-gradient { background: var(--gradient-gold); }
 @utility shadow-glow { box-shadow: var(--shadow-glow); }
 @utility glass {
-  background: color-mix(in oklab, var(--card) 70%, transparent);
-  backdrop-filter: blur(14px);
-  border: 1px solid var(--border);
+  background: var(--card);
+  border: 2px solid var(--border);
+  box-shadow: 0 6px 18px -10px rgb(29 33 71 / 0.25);
 }
 
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
