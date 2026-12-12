@@ -681,14 +681,9 @@ function Results({
         </section>
       )}
 
-      {/* After the five free questions: a clear verdict from the answers themselves. After the full game: Alexis's AI summary. */}
-      {/* The bottom line comes straight from the two sets of answers, after the free stage and after the full game alike. */}
+      {/* Order at the bottom: the bottom line, the full game (free stage only), a new partner, then rating last for whoever wants. */}
       <Verdict items={items} other={other} trial={!!set.trial} />
-      {set.trial ? (
-        <UpgradeCard gameId={gameId} token={token} other={other} pending={checkoutPending} />
-      ) : (
-        <FeedbackCard gameId={gameId} token={token} sent={feedbackSent} />
-      )}
+      {set.trial && <UpgradeCard gameId={gameId} token={token} other={other} pending={checkoutPending} />}
 
       {end && (
         <div className="glass my-10 rounded-2xl p-6 text-center font-display text-2xl leading-snug">
@@ -698,13 +693,17 @@ function Results({
         </div>
       )}
 
-      <div className="space-y-6 pb-10 pt-6">
+      <div className="pt-8">
         <a
           href="/?new=1"
           className="glass block rounded-2xl border-2 border-wine p-5 text-center font-display text-xl text-wine shadow-[0_5px_0_var(--wine)]"
         >
           שליחה לפרטנר חדש
         </a>
+      </div>
+
+      <div className="pb-10">
+        <FeedbackCard gameId={gameId} token={token} sent={feedbackSent} />
       </div>
     </Shell>
   );
