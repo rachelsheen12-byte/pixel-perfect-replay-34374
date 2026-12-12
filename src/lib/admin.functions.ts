@@ -29,15 +29,16 @@ export const getAdminStats = createServerFn({ method: "POST" })
     const { data: rows, error } = await supabaseAdmin
       .from("games")
       .select("id,name_a,name_b,created_at,paid,paid_at,trial_a_at,trial_b_at,done_a_at,done_b_at,feedback_a,feedback_b,grow_transaction_id,buyer_email,checkout_at")
-      .gte("created_at", STATS_FROM)
       .order("created_at", { ascending: false })
       .limit(10000);
     if (error) return { error: "db" as const };
     // Test games made from the test buttons are left out of every number.
-    const games = (rows ?? []).filter((g) => !(g.name_a === "בדיקה א" && g.name_b === "בדיקה ב"));
+    const all = (rows ?? []).filter((g) => !(g.name_a === "בדיקה א" && g.name_b === "בדיקה ב"));
+    // Ratings and written feedback are kept from every game; everything else counts from STATS_FROM.
+    const games = all.filter((g) => g.created_at >= STATS_FROM);
 
     const feedback: { name: string; other: string; stars: number; text: string | null; at: string }[] = [];
-    for (const g of games) {
+    for (const g of all) {
       for (const [fb, name, other] of [
         [g.feedback_a as Fb, g.name_a, g.name_b],
         [g.feedback_b as Fb, g.name_b, g.name_a],
