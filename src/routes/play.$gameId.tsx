@@ -672,7 +672,8 @@ function Results({
         </section>
       )}
 
-      <PersonalSummaryCard gameId={gameId} token={token} other={other} />
+      {/* After the five free questions: a clear verdict from the answers themselves. After the full game: Alexis's AI summary. */}
+      {set.trial ? <TrialVerdict items={items} other={other} /> : <PersonalSummaryCard gameId={gameId} token={token} other={other} />}
       {set.trial ? (
         <UpgradeCard gameId={gameId} token={token} other={other} pending={checkoutPending} />
       ) : (
@@ -700,6 +701,51 @@ function Results({
 }
 
 /** AI summary just for this player: match points and follow-up questions, from shared answers only. */
+/** The free stage's bottom line: what does not fit and why, straight from the two sets of answers. */
+function TrialVerdict({ items, other }: { items: ReturnType<typeof compare>; other: string }) {
+  const gaps = items.filter((x) => x.bucket === "skip");
+  const talk = items.filter((x) => x.bucket === "talk");
+  const line = (x: (typeof items)[number]) => (
+    <li key={x.question.id} className="rounded-xl bg-muted/60 p-3">
+      <div className="font-bold">{x.question.topic}</div>
+      <div className="text-sm">
+        את/ה: {answerText(x.question, x.a)}
+        <br />
+        {other}: {answerText(x.question, x.b)}
+      </div>
+    </li>
+  );
+  const headline = gaps.length
+    ? `לא מתאים${gaps.length > 1 ? "ים" : ""} ב${gaps.length === 1 ? "נושא אחד" : `־${gaps.length} נושאים`} חשוב${gaps.length > 1 ? "ים" : ""}`
+    : talk.length
+      ? "מתאימים ברוב הדברים, עם נקודה לבדוק"
+      : "מתאימים בכל השאלות החשובות";
+  return (
+    <section className="glass animate-rise mt-10 space-y-4 rounded-2xl p-6 text-right">
+      <h2 className="text-center font-display text-3xl">השורה התחתונה</h2>
+      <p className={cn("text-center text-xl font-bold", gaps.length ? "text-gold" : "text-sage")}>{headline}</p>
+      {gaps.length > 0 && (
+        <div className="space-y-2">
+          <p className="font-bold">מה לא מתאים ביניכם:</p>
+          <p className="text-sm text-muted-foreground">בנושאים האלה אתם רוצים דברים שונים מהותית. זה בדרך כלל לא משהו שמתפשרים עליו.</p>
+          <ul className="space-y-2">{gaps.map(line)}</ul>
+        </div>
+      )}
+      {talk.length > 0 && (
+        <div className="space-y-2">
+          <p className="font-bold">מה שווה לבדוק:</p>
+          <p className="text-sm text-muted-foreground">לא זהה, אבל קרוב. כדאי לשאול את {other} מה בדיוק התכוון/ה.</p>
+          <ul className="space-y-2">{talk.map(line)}</ul>
+        </div>
+      )}
+      {!gaps.length && !talk.length && <p className="text-center">בכל חמש השאלות עניתם אותו דבר. יש על מה לבנות.</p>}
+      <p className="border-t border-border pt-4 text-center font-display text-xl">
+        {gaps.length ? "למרות הפער, רוצים בכל זאת להמשיך למשחק המלא?" : "רוצים להמשיך למשחק המלא?"}
+      </p>
+    </section>
+  );
+}
+
 function PersonalSummaryCard({ gameId, token, other }: { gameId: string; token: string; other: string }) {
   const fetchSummary = useServerFn(getPersonalSummary);
   const [summary, setSummary] = useState<PersonalSummary | null>(null);
