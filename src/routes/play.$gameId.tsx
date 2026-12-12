@@ -9,6 +9,7 @@ import { getGameState, getUsageCount, redeemCode, sendFeedback, startCheckout, s
 import { GROW_PAYMENT_LINK, PRICE_ILS } from "@/lib/grow";
 import { savePendingGame } from "@/lib/pending-game";
 import { matchPct, rememberGame } from "@/lib/history";
+import { LegalLinks } from "@/components/legal-page";
 import { MyGames } from "@/components/my-games";
 import { cleanEmail, looksLikeEmail } from "@/lib/email";
 import type { PersonalSummary } from "@/lib/summary";
@@ -687,6 +688,7 @@ function Results({
         <MyGames me={me} />
         <QuietFeedback gameId={gameId} token={token} sent={feedbackSent} />
       </div>
+      <LegalLinks />
     </Shell>
   );
 }

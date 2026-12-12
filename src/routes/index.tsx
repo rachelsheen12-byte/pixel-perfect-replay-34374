@@ -7,6 +7,7 @@ import { createGame, createTestGame } from "@/lib/game.functions";
 import { FREE_COUNT, QUESTIONS, ROUNDS } from "@/lib/questions";
 import { PRICE_ILS } from "@/lib/grow";
 import { MyGames } from "@/components/my-games";
+import { LegalLinks } from "@/components/legal-page";
 
 
 export const Route = createFileRoute("/")({
@@ -110,6 +111,7 @@ function Home({ startAtNames = false, me }: { startAtNames?: boolean; me?: strin
           <GoldButton onClick={() => setStep("names")}>בואו נגלה אם שווה להיפגש</GoldButton>
           <MyGames me={nameA.trim() || undefined} />
         </div>
+        <LegalLinks />
       </Shell>
     );
 
