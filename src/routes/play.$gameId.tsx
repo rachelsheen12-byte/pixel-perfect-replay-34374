@@ -718,10 +718,16 @@ function Results({
                   .filter((x) => x.bucket === b.id)
                   .map((x) => (
                     <li key={x.question.id} className="py-2 text-sm text-foreground">
-                      <span className="font-bold">{x.question.topic}: </span>
-                      {b.id === "common"
-                        ? answerText(x.question, x.a)
-                        : `את/ה: ${answerText(x.question, x.a)} · ${other}: ${answerText(x.question, x.b)}`}
+                      {/* Topic, then each answer on its own line, so it reads clearly. */}
+                      <p className="font-bold">{x.question.topic}</p>
+                      {b.id === "common" ? (
+                        <p>{answerText(x.question, x.a)}</p>
+                      ) : (
+                        <>
+                          <p>את/ה: {answerText(x.question, x.a)}</p>
+                          <p>{other}: {answerText(x.question, x.b)}</p>
+                        </>
+                      )}
                     </li>
                   ))}
               </ul>
