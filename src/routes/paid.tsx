@@ -1,42 +1,79 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { Brand, Shell } from "@/components/alexis";
-import { useServerFn } from "@tanstack/react-start";
 import { readPendingGame } from "@/lib/pending-game";
 import { myGames } from "@/lib/history";
 import { findPaidGame } from "@/lib/game.functions";
 
-// Grow sends the buyer here after paying. The game itself stays locked until the webhook marks it paid.
+// Grow sends the buyer here after paying. It always looks like the "confirming the payment" screen (never an error),
+// then moves to the game that was paid, or to the game the payer checked out from.
 export const Route = createFileRoute("/paid")({
+  validateSearch: (s: Record<string, unknown>) => s,
   component: Paid,
 });
 
 function Paid() {
   const navigate = useNavigate();
   const find = useServerFn(findPaidGame);
-  const [missing, setMissing] = useState(false);
+  const [otherBrowser, setOtherBrowser] = useState(false);
+  const [sec, setSec] = useState(0);
+
   useEffect(() => {
-    // Prefer a game of this phone that was just paid; otherwise the game the payer checked out from.
-    const go = (id: string, token: string) => navigate({ to: "/play/$gameId", params: { gameId: id }, search: { t: token }, replace: true });
-    const pending = readPendingGame();
-    const games = [...(pending ? [{ gameId: pending.id, token: pending.token }] : []), ...myGames().map((g) => ({ gameId: g.id, token: g.token }))].slice(0, 40);
-    find({ data: { games } })
-      .then((r) => {
-        if (r.game) go(r.game.id, r.game.token);
-        else if (pending) go(pending.id, pending.token);
-        else setMissing(true);
-      })
-      .catch(() => (pending ? go(pending.id, pending.token) : setMissing(true)));
+    const id = setInterval(() => setSec((x) => x + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    let stop = false;
+    const go = (id: string, token: string) => {
+      stop = true;
+      void navigate({ to: "/play/$gameId", params: { gameId: id }, search: { t: token }, replace: true });
+    };
+    let pending: { id: string; token: string } | null = null;
+    let games: { gameId: string; token: string }[] = [];
+    try {
+      pending = readPendingGame();
+      games = [...(pending ? [{ gameId: pending.id, token: pending.token }] : []), ...myGames().map((g) => ({ gameId: g.id, token: g.token }))].slice(0, 40);
+    } catch {}
+    if (!games.length) {
+      // Grow opened this page in a different browser than the one the game is in.
+      setOtherBrowser(true);
+      return;
+    }
+    (async () => {
+      // A paid game of this phone wins; the pending game's own page also waits for the payment, so go there quickly.
+      for (let i = 0; i < 2 && !stop; i++) {
+        try {
+          const r = await find({ data: { games } });
+          if (r.game) return go(r.game.id, r.game.token);
+        } catch {}
+        await new Promise((res) => setTimeout(res, 1000));
+      }
+      if (!stop && pending) go(pending.id, pending.token);
+      else if (!stop) setOtherBrowser(true);
+    })();
+    return () => {
+      stop = true;
+    };
   }, [navigate, find]);
 
+  const pct = Math.min(95, Math.round(100 * (1 - Math.exp(-sec / 6))));
   return (
     <Shell className="justify-center text-center">
       <Brand />
-      {missing ? (
-        <p className="font-display text-2xl">לא מצאנו את המשחק שלך בדפדפן הזה. פתחו את הקישור למשחק מאותו מכשיר שבו שילמתם.</p>
-      ) : (
-        <span className="font-display text-gold animate-breathe text-2xl">חוזרים למשחק…</span>
-      )}
+      <div className="animate-rise space-y-6">
+        <div className="mx-auto h-16 w-16 animate-spin rounded-full border-4 border-gold/20 border-t-gold" />
+        <h1 className="font-display text-4xl">מאשרים את התשלום…</h1>
+        {otherBrowser ? (
+          <p className="text-xl">התשלום בדרך. חזרו לדפדפן שבו שיחקתם: המשחק המלא ייפתח שם לבד, תוך כמה שניות.</p>
+        ) : (
+          <p className="text-xl">עוד רגע חוזרים למשחק, והמשחק המלא ייפתח לבד. אין צורך לרענן.</p>
+        )}
+        <div className="mx-auto h-2 w-full max-w-xs overflow-hidden rounded-full bg-muted">
+          <div className="h-2 rounded-full bg-gold transition-all duration-1000" style={{ width: `${pct}%` }} />
+        </div>
+      </div>
     </Shell>
   );
 }
