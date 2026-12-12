@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { forgetGame, myGames, type MyGame } from "@/lib/history";
 
 /** "המשחקים שלי": games played on this device, with the match percentage once both sides finished. */
-export function MyGames({ me }: { me?: string }) {
+export function MyGames({ me }: { me?: string | undefined }) {
   const [games, setGames] = useState<MyGame[]>([]);
   const [asking, setAsking] = useState<string | null>(null);
   // With a name, only that player's games: a shared phone may hold games of several players.

@@ -68,9 +68,11 @@ function Home({ startAtNames = false, me }: { startAtNames?: boolean; me?: strin
     setErr("");
     try {
       const g = await create({ data: { nameA, nameB } });
-      try {
-        localStorage.setItem("alexis:myname", nameA.trim().slice(0, 40));
-      } catch {}
+      // The device's own name is kept only from its own start screen, not from a game started for someone else.
+      if (!me)
+        try {
+          localStorage.setItem("alexis:myname", nameA.trim().slice(0, 40));
+        } catch {}
       navigate({ to: "/play/$gameId", params: { gameId: g.id }, search: { t: g.tokenA } });
     } catch (e) {
       console.error("[createGame]", e);
@@ -106,7 +108,7 @@ function Home({ startAtNames = false, me }: { startAtNames?: boolean; me?: strin
           </div>
           <p className="text-sm text-muted-foreground">ותוצאה אחת שתיתן לכם קצת יותר מידע לפני שאתם קובעים.</p>
           <GoldButton onClick={() => setStep("names")}>בואו נגלה אם שווה להיפגש</GoldButton>
-          <MyGames />
+          <MyGames me={nameA.trim() || undefined} />
         </div>
       </Shell>
     );
