@@ -193,17 +193,31 @@ function useOtherDoneNotice(gameId: string, s: GameState | undefined) {
       }
       return;
     }
-    if (!wasWaiting.current) return;
-    wasWaiting.current = false;
-    if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+    const notify = (title: string, body: string) => {
+      if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
       try {
-        const n = new Notification("הצד השני סיים לענות", { body: "לחצו לצפייה בתוצאות", tag: `alexis-${gameId}` });
+        const n = new Notification(title, { body, tag: `alexis-${gameId}` });
         n.onclick = () => {
           window.focus();
           n.close();
         };
       } catch {}
+    };
+    // After the free 5 questions both players get a phone alert (once per game) asking whether to go on to the full game.
+    if (s.stage === "trial") {
+      const k = `alexis:${gameId}:trial-notified`;
+      let done = false;
+      try {
+        done = localStorage.getItem(k) === "1";
+        localStorage.setItem(k, "1");
+      } catch {}
+      wasWaiting.current = false;
+      if (!done) notify("סיימתם את 5 השאלות", `את/ה ו${s.otherName} סיימתם. רוצים להמשיך למשחק המלא?`);
+      return;
     }
+    if (!wasWaiting.current) return;
+    wasWaiting.current = false;
+    notify("הצד השני סיים לענות", "לחצו לצפייה בתוצאות");
   }, [s, gameId]);
 
   return {
