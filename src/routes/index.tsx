@@ -11,7 +11,7 @@ import { forgetGame, myGames, type MyGame } from "@/lib/history";
 
 export const Route = createFileRoute("/")({
   // /?test=1 shows the owner's test shortcut (needs the access code).
-  validateSearch: z.object({ test: z.string().optional() }),
+  validateSearch: z.object({ test: z.string().optional(), new: z.string().optional() }),
   head: () => ({
     meta: [
       { title: "לפני הדייט – בואו נדבר תכל׳ס" },
@@ -28,12 +28,13 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const { test } = Route.useSearch();
-  return test ? <TestShortcut /> : <Home />;
+  const { test, new: fresh } = Route.useSearch();
+  // /?new=1 (from "שליחה לפרטנר חדש") goes straight to the names screen.
+  return test ? <TestShortcut /> : <Home startAtNames={!!fresh} />;
 }
 
-function Home() {
-  const [step, setStep] = useState<"home" | "names">("home");
+function Home({ startAtNames = false }: { startAtNames?: boolean }) {
+  const [step, setStep] = useState<"home" | "names">(startAtNames ? "names" : "home");
   const [nameA, setNameA] = useState("");
   // A returning player's name is remembered on this device, so only the other person's name is asked.
   const [editName, setEditName] = useState(true);

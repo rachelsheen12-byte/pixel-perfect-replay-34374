@@ -687,8 +687,13 @@ function Results({
         </div>
       )}
 
-      <div className="space-y-6 pb-10">
-        <a href="/" className="block text-center text-gold underline underline-offset-4">משחק חדש</a>
+      <div className="space-y-6 pb-10 pt-6">
+        <a
+          href="/?new=1"
+          className="glass block rounded-2xl border-2 border-wine p-5 text-center font-display text-xl text-wine shadow-[0_5px_0_var(--wine)]"
+        >
+          שליחה לפרטנר חדש
+        </a>
       </div>
     </Shell>
   );
@@ -839,9 +844,9 @@ function UpgradeCard({ gameId, token, other, pending }: { gameId: string; token:
 
   return (
     <section className="glass animate-rise mt-10 space-y-4 rounded-2xl border border-gold/40 p-6 text-center">
-      <h2 className="font-display text-3xl">רוצים להעמיק?</h2>
+      <h2 className="font-display text-3xl">לשלוח ל{other} את המשחק המלא?</h2>
       <p className="text-muted-foreground">
-        השאלות המעמיקות: זוגיות, כסף, ילדים, אורח חיים ועוד. {PRICE_ILS} ש״ח פותחים את המשחק המלא לך ול{other}, עם התאמה וסיכום חדשים בסוף.
+        השאלות המעמיקות: זוגיות, כסף, ילדים, אורח חיים ועוד. {PRICE_ILS} ש״ח פותחים את המשחק המלא לך ול{other}, באותו לינק ששלחת, עם התאמה וסיכום חדשים בסוף.
       </p>
       {pending && (
         <p className="rounded-xl bg-gold/10 p-3 text-sm">
