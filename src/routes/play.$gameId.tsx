@@ -138,6 +138,9 @@ function Play() {
           <p className="text-xl">עכשיו אנחנו מחכים ל{s.otherName}.</p>
           <p className="text-muted-foreground">אלקסיס לא מגלה שום דבר עד ששניכם מסיימים.</p>
           <div className="mx-auto h-2 w-2 rounded-full bg-gold animate-breathe" />
+          <GhostButton onClick={() => query.refetch()} disabled={query.isFetching}>
+            {query.isFetching ? "בודקים…" : `בדיקה אם ${s.otherName} סיים/ה`}
+          </GhostButton>
           {s.inviteToken && <InviteButtons gameId={gameId} token={s.inviteToken} name={s.otherName} />}
           {s.role === "a" && <NotifyMe name={s.otherName} />}
         </div>
