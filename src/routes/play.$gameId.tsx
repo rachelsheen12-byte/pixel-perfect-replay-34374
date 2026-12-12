@@ -142,7 +142,7 @@ function Play() {
             {query.isFetching ? "בודקים…" : `בדיקה אם ${s.otherName} סיים/ה`}
           </GhostButton>
           {s.inviteToken && <InviteButtons gameId={gameId} token={s.inviteToken} name={s.otherName} />}
-          {s.role === "a" && <NotifyMe name={s.otherName} />}
+          <NotifyMe name={s.otherName} />
         </div>
       </Shell>
     );
@@ -164,6 +164,8 @@ function useOtherDoneNotice(gameId: string, s: GameState | undefined) {
   const key = `alexis:${gameId}:results-seen`;
   const [seen, setSeen] = useState(true);
   const wasWaiting = useRef(false);
+  // Only someone who was left waiting gets the "other side finished" screen; the one who finished second goes straight to results.
+  const wasWaitingEver = useRef(false);
 
   useEffect(() => {
     try {
@@ -171,10 +173,14 @@ function useOtherDoneNotice(gameId: string, s: GameState | undefined) {
     } catch {}
   }, [key]);
 
+  // Whoever finished first, a or b, is told when the other side finishes.
   useEffect(() => {
-    if (s?.role !== "a") return;
+    if (!s) return;
     if (!s.results) {
-      if (s.myDone) wasWaiting.current = true;
+      if (s.myDone) {
+        wasWaiting.current = true;
+        wasWaitingEver.current = true;
+      }
       return;
     }
     if (!wasWaiting.current) return;
@@ -191,7 +197,7 @@ function useOtherDoneNotice(gameId: string, s: GameState | undefined) {
   }, [s, gameId]);
 
   return {
-    show: s?.role === "a" && !seen,
+    show: !!s && wasWaitingEver.current && !seen,
     dismiss: () => {
       try {
         localStorage.setItem(key, "1");
