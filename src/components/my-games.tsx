@@ -3,14 +3,37 @@ import { forgetGame, myGames, type MyGame } from "@/lib/history";
 
 /** "המשחקים שלי": games played on this device, with the match percentage once both sides finished. */
 export function MyGames({ me }: { me?: string | undefined }) {
-  const [games, setGames] = useState<MyGame[]>([]);
+  const [all, setAll] = useState<MyGame[]>([]);
+  const [who, setWho] = useState<string | undefined>(me);
   const [asking, setAsking] = useState<string | null>(null);
-  // With a name, only that player's games: a shared phone may hold games of several players.
-  useEffect(() => setGames(myGames().filter((g) => !me || g.me === me)), [me]);
+  useEffect(() => setAll(myGames()), []);
+  useEffect(() => setWho(me), [me]);
+  // A shared phone may hold games of several players: show one player's games, with a chip to switch to another.
+  const names = [...new Set(all.map((g) => g.me))];
+  const current = who && names.includes(who) ? who : names[0];
+  const games = all.filter((g) => g.me === current);
   if (!games.length) return null;
   return (
     <div className="space-y-2 text-right">
-      <p className="text-sm font-bold text-gold">המשחקים שלי</p>
+      <p className="text-sm font-bold text-gold">המשחקים של {current}</p>
+      {names.length > 1 && (
+        <div className="flex flex-wrap gap-2">
+          {names.map((n) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => setWho(n)}
+              className={
+                n === current
+                  ? "rounded-full bg-primary px-3 py-1 text-xs text-primary-foreground"
+                  : "rounded-full border border-border px-3 py-1 text-xs text-muted-foreground"
+              }
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+      )}
       {games.map((g) =>
         asking === g.id ? (
           <div key={g.id} className="glass flex flex-wrap items-center gap-3 rounded-2xl p-3">
@@ -22,7 +45,7 @@ export function MyGames({ me }: { me?: string | undefined }) {
               className="rounded-full bg-primary px-4 py-2 text-sm text-primary-foreground"
               onClick={() => {
                 forgetGame(g.id);
-                setGames(myGames().filter((x) => !me || x.me === me));
+                setAll(myGames());
                 setAsking(null);
               }}
             >
