@@ -142,7 +142,10 @@ export const getGameState = createServerFn({ method: "POST" })
       stage,
       version,
       /** Someone typed an email and went to Grow; waiting for the payment to be confirmed. */
-      checkoutPending: !paid && !!g.checkout_at,
+      checkoutPending: !paid && !!g.checkout_at && (!g.buyer_name || g.buyer_name === role),
+      /** The other player started paying in the last 30 minutes (buyer_name holds the payer's side, "a" or "b"), so this one is not asked to pay too. */
+      otherPaying:
+        !paid && !!g.checkout_at && g.buyer_name === (isA ? "b" : "a") && Date.now() - new Date(g.checkout_at).getTime() < 30 * 60 * 1000,
       myName: isA ? g.name_a : g.name_b,
       otherName: isA ? g.name_b : g.name_a,
       inviteToken: isA ? g.token_b : null,
@@ -168,14 +171,14 @@ export const getGameState = createServerFn({ method: "POST" })
 export const startCheckout = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => access.extend({ email: z.string().max(200) }).parse(d))
   .handler(async ({ data }) => {
-    const { g, supabaseAdmin } = await load(data.gameId, data.token);
+    const { g, role, supabaseAdmin } = await load(data.gameId, data.token);
     if (g.paid) return { error: null };
     const email = cleanEmail(data.email);
     if (!z.string().email().max(120).safeParse(email).success || !looksLikeEmail(email)) {
       return { error: "כתובת המייל לא נראית תקינה. בדקו שאין בה רווחים או טעות הקלדה." };
     }
     const { error } = await supabaseAdmin.from("games")
-      .update({ buyer_email: email, checkout_at: new Date().toISOString() }).eq("id", g.id);
+      .update({ buyer_email: email, checkout_at: new Date().toISOString(), buyer_name: role }).eq("id", g.id);
     if (error) throw new Error("לא הצלחנו לשמור את המייל");
     return { error: null };
   });

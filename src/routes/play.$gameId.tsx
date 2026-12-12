@@ -68,7 +68,7 @@ function Play() {
       const d = q.state.data;
       if (!d) return false;
       if (d.myDone && !d.results) return 5000;
-      if (!d.paid && d.results) return d.checkoutPending ? 3000 : 6000;
+      if (!d.paid && d.results) return d.checkoutPending || d.otherPaying ? 3000 : 6000;
       return false;
     },
     refetchIntervalInBackground: true,
@@ -133,6 +133,7 @@ function Play() {
         feedbackSent={s.feedbackSent}
         set={set}
         checkoutPending={s.checkoutPending}
+        otherPaying={s.otherPaying}
         gameId={gameId}
         token={token}
       />
@@ -566,10 +567,12 @@ function Results({
   feedbackSent,
   set,
   checkoutPending,
+  otherPaying,
   gameId,
   token,
 }: {
   checkoutPending: boolean;
+  otherPaying: boolean;
   myTop: number[];
   theirTop: number[];
   feedbackSent: boolean;
@@ -668,6 +671,7 @@ function Results({
           token={token}
           other={other}
           pending={checkoutPending}
+          otherPaying={otherPaying}
           question={gaps ? "למרות הפער, רוצים בכל זאת להמשיך למשחק המלא?" : "ממשיכים למשחק המלא?"}
         />
       )}
@@ -770,7 +774,9 @@ function FeedbackCard({ gameId, token, sent }: { gameId: string; token: string; 
 }
 
 /** End of the free stage: pay with Grow (or enter an access code) to open the deeper questions for both players. */
-function UpgradeCard({ gameId, token, other, pending, question }: { gameId: string; token: string; other: string; pending: boolean; question?: string }) {
+function UpgradeCard({ gameId, token, other, pending, otherPaying, question }: { gameId: string; token: string; other: string; pending: boolean; otherPaying: boolean; question?: string }) {
+  // One payment opens the game for both: while the other player is paying, this one is not asked to pay.
+  const [payAnyway, setPayAnyway] = useState(false);
   const checkout = useServerFn(startCheckout);
   const redeem = useServerFn(redeemCode);
   const [email, setEmail] = useState("");
@@ -814,6 +820,18 @@ function UpgradeCard({ gameId, token, other, pending, question }: { gameId: stri
     }
     setBusy(false);
   };
+
+  if (otherPaying && !payAnyway)
+    return (
+      <section className="glass animate-rise mt-10 space-y-4 rounded-2xl border border-gold/40 p-6 text-center">
+        <h2 className="font-display text-2xl">{other} כבר משלם/ת על המשחק המלא</h2>
+        <p className="text-muted-foreground">אין צורך שתשלמו גם אתם. המשחק המלא ייפתח כאן לבד ברגע שהתשלום יאושר.</p>
+        <div className="mx-auto h-2 w-2 rounded-full bg-gold animate-breathe" />
+        <button type="button" onClick={() => setPayAnyway(true)} className="text-xs text-muted-foreground underline underline-offset-4">
+          {other} לא סיים/ה לשלם? לתשלום בעצמי
+        </button>
+      </section>
+    );
 
   return (
     <section className="glass animate-rise mt-10 space-y-4 rounded-2xl border border-gold/40 p-6 text-center">
