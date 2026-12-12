@@ -11,7 +11,7 @@ import { forgetGame, myGames, type MyGame } from "@/lib/history";
 
 export const Route = createFileRoute("/")({
   // /?test=1 shows the owner's test shortcut (needs the access code).
-  validateSearch: z.object({ test: z.string().optional(), new: z.string().optional() }),
+  validateSearch: z.object({ test: z.union([z.string(), z.number()]).optional(), new: z.union([z.string(), z.number()]).optional() }),
   head: () => ({
     meta: [
       { title: "לפני הדייט – בואו נדבר תכל׳ס" },
