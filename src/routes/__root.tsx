@@ -11,6 +11,7 @@ import {
 import type { ReactNode } from "react";
 
 import { MusicProvider } from "@/components/music";
+import { SupportBot } from "@/components/support-bot";
 import appCss from "../styles.css?url";
 
 function NotFoundComponent() {
@@ -124,6 +125,7 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <MusicProvider>
         <Outlet />
+        <SupportBot />
       </MusicProvider>
     </QueryClientProvider>
   );

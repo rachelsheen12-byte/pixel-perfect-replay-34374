@@ -76,3 +76,17 @@ ALTER TABLE public.games ADD COLUMN IF NOT EXISTS trial_a_at timestamptz;
 ALTER TABLE public.games ADD COLUMN IF NOT EXISTS trial_b_at timestamptz;
 ALTER TABLE public.games ADD COLUMN IF NOT EXISTS checkout_at timestamptz;
 CREATE INDEX IF NOT EXISTS games_checkout_email ON public.games (buyer_email, checkout_at DESC) WHERE paid = false;
+
+-- 0007_support_tickets.sql
+-- Support bot: requests the bot passes on to the owner (payment problems, bugs, refunds).
+CREATE TABLE IF NOT EXISTS public.support_tickets (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  name text NOT NULL,
+  contact text NOT NULL,
+  game_id text,
+  messages jsonb NOT NULL,
+  status text NOT NULL DEFAULT 'open'
+);
+GRANT ALL ON public.support_tickets TO service_role;
+ALTER TABLE public.support_tickets ENABLE ROW LEVEL SECURITY;

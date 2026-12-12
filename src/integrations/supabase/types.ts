@@ -14,6 +14,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      support_tickets: {
+        Row: { id: string; created_at: string; name: string; contact: string; game_id: string | null; messages: Json; status: string }
+        Insert: { id?: string; created_at?: string; name: string; contact: string; game_id?: string | null; messages: Json; status?: string }
+        Update: { id?: string; created_at?: string; name?: string; contact?: string; game_id?: string | null; messages?: Json; status?: string }
+        Relationships: []
+      }
       games: {
         Row: {
           answers_a: Json | null

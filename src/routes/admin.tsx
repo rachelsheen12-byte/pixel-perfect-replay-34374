@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { Brand, GoldButton, Shell } from "@/components/alexis";
-import { getAdminStats } from "@/lib/admin.functions";
+import { getAdminStats, setTicketStatus } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "דף מנהל · לפני הדייט" }, { name: "robots", content: "noindex" }] }),
@@ -18,6 +18,7 @@ const stars = (n: number) => "★".repeat(n) + "☆".repeat(5 - n);
 
 function Admin() {
   const load = useServerFn(getAdminStats);
+  const setStatus = useServerFn(setTicketStatus);
   const [pw, setPw] = useState("");
   const [stats, setStats] = useState<Stats | null>(null);
   const [msg, setMsg] = useState("");
@@ -146,6 +147,42 @@ function Admin() {
             ))}
           </ul>
         ) : <p className="mt-2 text-muted-foreground">אין בעיות פתוחות</p>}
+      </section>
+
+      <section className="glass mt-6 rounded-2xl p-5">
+        <h2 className="font-display text-xl">פניות לשירות לקוחות ({stats.tickets.filter((t) => t.status === "open").length} פתוחות)</h2>
+        {!stats.ticketsReady ? (
+          <p className="mt-2 text-sm text-gold">כדי לקבל פניות מהבוט צריך להריץ פעם אחת את קובץ ההגדרה ב־Supabase.</p>
+        ) : stats.tickets.length ? (
+          <ul className="mt-3 divide-y divide-border">
+            {stats.tickets.map((t) => (
+              <li key={t.id} className={`py-3 ${t.status === "done" ? "opacity-50" : ""}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold">{t.name} · <span dir="ltr" className="font-normal">{t.contact}</span></span>
+                  <span className="whitespace-nowrap text-sm text-muted-foreground">{fmtTime(t.created_at)}</span>
+                </div>
+                <details className="mt-1 text-sm">
+                  <summary className="cursor-pointer text-wine">השיחה עם הבוט</summary>
+                  <div className="mt-2 space-y-1">
+                    {t.messages.map((m, i) => (
+                      <p key={i}><strong>{m.role === "user" ? t.name : "בוט"}:</strong> {m.content}</p>
+                    ))}
+                    {t.game_id && <p className="text-muted-foreground">משחק: {t.game_id}</p>}
+                  </div>
+                </details>
+                <button className="mt-2 rounded-full border border-border px-3 py-1 text-sm"
+                  onClick={async () => {
+                    let pwd = "";
+                    try { pwd = localStorage.getItem(KEY) || ""; } catch {}
+                    await setStatus({ data: { password: pwd, id: t.id, status: t.status === "open" ? "done" : "open" } });
+                    void open(pwd);
+                  }}>
+                  {t.status === "open" ? "סימון כטופל" : "פתיחה מחדש"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="mt-2 text-muted-foreground">אין פניות</p>}
       </section>
 
       <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">

@@ -86,6 +86,18 @@ export const getAdminStats = createServerFn({ method: "POST" })
     for (const f of feedback)
       if (f.stars <= 2 && f.at >= STATS_FROM)
         problems.push({ key: `fb-${f.name}-${f.at}`, at: f.at, title: `דירוג נמוך (${f.stars}): ${f.name}`, detail: f.text || "בלי מילים" });
+    // Requests from the support bot (the table exists once 0007_support_tickets.sql was run in Supabase).
+    const { data: tk, error: tkErr } = await supabaseAdmin
+      .from("support_tickets")
+      .select("id,created_at,name,contact,game_id,messages,status")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    const tickets = (tk ?? []).map((t) => ({ ...t, messages: (t.messages as { role: string; content: string }[]) ?? [] }));
+    for (const t of tickets)
+      if (t.status === "open") {
+        const first = t.messages.find((m) => m.role === "user")?.content ?? "";
+        problems.push({ key: `ticket-${t.id}`, at: t.created_at, title: `פנייה לשירות: ${t.name}`, detail: `${t.contact} · ${first.slice(0, 140)}` });
+      }
     problems.sort((x, y) => y.at.localeCompare(x.at));
 
     // Everyone who answered at least the first questions.
@@ -115,6 +127,8 @@ export const getAdminStats = createServerFn({ method: "POST" })
       },
       days,
       payments,
+      tickets,
+      ticketsReady: !tkErr,
       problems: problems.slice(0, 100),
       players: players.slice(0, 500),
       feedback: feedback.slice(0, 200),
@@ -126,4 +140,14 @@ export const getAdminStats = createServerFn({ method: "POST" })
         status: g.done_a_at && g.done_b_at ? "סיימו משחק מלא" : g.paid ? "שילמו, באמצע" : g.trial_a_at && g.trial_b_at ? "סיימו ניסיון" : "התחילו",
       })),
     };
+  });
+
+/** Marks a support request as handled (or opens it again). */
+export const setTicketStatus = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ password: z.string().max(200), id: z.string().uuid(), status: z.enum(["open", "done"]) }).parse(d))
+  .handler(async ({ data }) => {
+    if (passwordOk(data.password) !== "ok") return { ok: false };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("support_tickets").update({ status: data.status }).eq("id", data.id);
+    return { ok: !error };
   });
