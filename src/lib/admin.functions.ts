@@ -3,6 +3,12 @@ import { z } from "zod";
 import { timingSafeEqual } from "node:crypto";
 import { PRICE_ILS } from "@/lib/grow";
 
+/**
+ * The admin page counts only games from this moment on (the owner asked to start fresh on 12.12.2026).
+ * Older games are not deleted: their links still work, and clearing this brings them back into the numbers.
+ */
+const STATS_FROM = "2026-12-12T11:55:00Z";
+
 type Fb = { stars?: number; text?: string | null; at?: string } | null;
 
 function passwordOk(given: string) {
@@ -23,6 +29,7 @@ export const getAdminStats = createServerFn({ method: "POST" })
     const { data: rows, error } = await supabaseAdmin
       .from("games")
       .select("id,name_a,name_b,created_at,paid,paid_at,trial_a_at,trial_b_at,done_a_at,done_b_at,feedback_a,feedback_b,grow_transaction_id,buyer_email,checkout_at")
+      .gte("created_at", STATS_FROM)
       .order("created_at", { ascending: false })
       .limit(10000);
     if (error) return { error: "db" as const };
@@ -90,6 +97,7 @@ export const getAdminStats = createServerFn({ method: "POST" })
     players.sort((x, y) => y.at.localeCompare(x.at));
     return {
       price: PRICE_ILS,
+      from: STATS_FROM,
       totals: {
         games: games.length,
         players: games.filter((g) => g.trial_a_at || g.done_a_at).length + games.filter((g) => g.trial_b_at || g.done_b_at).length,

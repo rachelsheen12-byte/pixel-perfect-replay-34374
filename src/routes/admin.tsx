@@ -251,7 +251,7 @@ function Admin() {
           ))}
         </ul>
       </section>
-      <p className="mt-6 text-center text-xs text-muted-foreground">משחקי בדיקה לא נספרים. "שילמו" = תשלומים שעברו דרך Grow.</p>
+      <p className="mt-6 text-center text-xs text-muted-foreground">הנתונים נספרים מ־{fmtDate(stats.from)}. משחקי בדיקה לא נספרים. "שילמו" = תשלומים שעברו דרך Grow.</p>
     </Shell>
   );
 }
