@@ -77,6 +77,8 @@ function Play() {
     refetchOnWindowFocus: true,
     retry: false,
   });
+  // "Not paid yet" on the payment-wait screen: back to the free results for this visit.
+  const [skipPayWait, setSkipPayWait] = useState(false);
   // Coming back from Grow's page: check the payment at once instead of waiting for the next poll.
   useEffect(() => {
     const now = () => {
@@ -122,6 +124,8 @@ function Play() {
 
   const s = query.data;
   const set = getSet(s.version);
+  if (s.results && !s.paid && s.paying && !skipPayWait)
+    return <PaymentWait other={s.otherName} onBack={() => setSkipPayWait(true)} />;
   if (s.results && otherDoneNotice.show)
     return (
       <Shell className="justify-center text-center">
@@ -180,6 +184,40 @@ function Play() {
 }
 
 type GameState = Awaited<ReturnType<typeof getGameState>>;
+
+/**
+ * Shown to the payer after Grow, until the payment is confirmed (usually a few seconds).
+ * The page checks every second and moves to the full game by itself.
+ */
+function PaymentWait({ other, onBack }: { other: string; onBack: () => void }) {
+  const [sec, setSec] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setSec((x) => x + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const pct = Math.min(95, Math.round(100 * (1 - Math.exp(-sec / 6))));
+  return (
+    <Shell className="justify-center text-center">
+      <Brand />
+      <div className="animate-rise space-y-6">
+        <div className="mx-auto h-16 w-16 animate-spin rounded-full border-4 border-gold/20 border-t-gold" />
+        <h1 className="font-display text-4xl">מאשרים את התשלום…</h1>
+        <p className="text-xl">המשחק המלא שלך ושל {other} נפתח כאן עוד רגע, לבד. אין צורך לרענן.</p>
+        <div className="mx-auto h-2 w-full max-w-xs overflow-hidden rounded-full bg-muted">
+          <div className="h-2 rounded-full bg-gold transition-all duration-1000" style={{ width: `${pct}%` }} />
+        </div>
+        {sec >= 45 && (
+          <p className="text-sm text-muted-foreground">
+            לוקח יותר מהרגיל? ודאו שבדף התשלום כתבתם אותו מייל כמו כאן. אפשר גם ללחוץ למעלה על "צריכים עזרה?".
+          </p>
+        )}
+        <button onClick={onBack} className="text-sm text-muted-foreground underline underline-offset-4">
+          עוד לא שילמתי, חזרה
+        </button>
+      </div>
+    </Shell>
+  );
+}
 
 /**
  * Tells the game's creator when the invited player finishes: an in-app screen with a button to the

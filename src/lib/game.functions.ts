@@ -143,6 +143,9 @@ export const getGameState = createServerFn({ method: "POST" })
       version,
       /** Someone typed an email and went to Grow; waiting for the payment to be confirmed. */
       checkoutPending: !paid && !!g.checkout_at && (!g.buyer_name || g.buyer_name === role),
+      /** This player went to pay in the last 30 minutes: the page shows "confirming the payment" until it is. */
+      paying:
+        !paid && !!g.checkout_at && (!g.buyer_name || g.buyer_name === role) && Date.now() - new Date(g.checkout_at).getTime() < 30 * 60 * 1000,
       /** The other player started paying in the last 30 minutes (buyer_name holds the payer's side, "a" or "b"), so this one is not asked to pay too. */
       otherPaying:
         !paid && !!g.checkout_at && g.buyer_name === (isA ? "b" : "a") && Date.now() - new Date(g.checkout_at).getTime() < 30 * 60 * 1000,
