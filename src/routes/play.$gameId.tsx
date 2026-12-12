@@ -715,6 +715,21 @@ function TrialVerdict({ items, other }: { items: ReturnType<typeof compare>; oth
       </div>
     </li>
   );
+  // Every answer the same: celebrate before asking about the full game.
+  const perfect = items.length > 0 && !gaps.length && !talk.length;
+  if (perfect)
+    return (
+      <section className="glass animate-rise relative mt-10 overflow-hidden rounded-2xl p-6 text-center">
+        <Confetti />
+        <div className="relative space-y-3">
+          <div className="text-5xl" aria-hidden="true">🎉</div>
+          <h2 className="font-display text-4xl text-gold-gradient">וואו! התאמה מלאה</h2>
+          <p className="text-xl font-bold">בכל {items.length} השאלות החשובות עניתם בדיוק אותו דבר.</p>
+          <p className="text-muted-foreground">זה לא קורה הרבה. נראה שיש על מה לבנות.</p>
+          <p className="border-t border-border pt-4 font-display text-xl">ממשיכים לשאלון המלא?</p>
+        </div>
+      </section>
+    );
   const headline = gaps.length
     ? `לא מתאים${gaps.length > 1 ? "ים" : ""} ב${gaps.length === 1 ? "נושא אחד" : `־${gaps.length} נושאים`} חשוב${gaps.length > 1 ? "ים" : ""}`
     : talk.length
@@ -743,6 +758,28 @@ function TrialVerdict({ items, other }: { items: ReturnType<typeof compare>; oth
         {gaps.length ? "למרות הפער, רוצים בכל זאת להמשיך למשחק המלא?" : "רוצים להמשיך למשחק המלא?"}
       </p>
     </section>
+  );
+}
+
+/** A short burst of falling paper in the game's colours; still under reduced motion. */
+function Confetti() {
+  const colors = ["var(--gold)", "var(--wine)", "var(--yellow)", "var(--sage)"];
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      {Array.from({ length: 36 }, (_, i) => (
+        <span
+          key={i}
+          className="confetti-piece"
+          style={{
+            left: `${(i * 37) % 100}%`,
+            background: colors[i % colors.length],
+            animationDelay: `${(i % 9) * 0.18}s`,
+            animationDuration: `${2.4 + (i % 5) * 0.35}s`,
+            transform: `rotate(${i * 23}deg)`,
+          }}
+        />
+      ))}
+    </div>
   );
 }
 
