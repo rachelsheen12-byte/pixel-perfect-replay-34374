@@ -82,7 +82,7 @@ export const getAdminStats = createServerFn({ method: "POST" })
         });
     }
     for (const f of feedback)
-      if (f.stars <= 2)
+      if (f.stars <= 2 && f.at >= STATS_FROM)
         problems.push({ key: `fb-${f.name}-${f.at}`, at: f.at, title: `דירוג נמוך (${f.stars}): ${f.name}`, detail: f.text || "בלי מילים" });
     problems.sort((x, y) => y.at.localeCompare(x.at));
 
