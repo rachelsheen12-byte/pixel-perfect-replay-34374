@@ -587,31 +587,35 @@ function Results({
     rememberGame({ id: gameId, token, me, other, trial: !!set.trial, pct });
   }, [gameId, token, me, other, set.trial, pct]);
 
+  const gaps = items.filter((x) => x.bucket === "skip").length;
+  const talks = items.filter((x) => x.bucket === "talk").length;
+  const perfect = items.length > 0 && !gaps && !talks;
+  const headline = perfect
+    ? "וואו! התאמה מלאה"
+    : gaps
+      ? `לא מתאימים ב${gaps === 1 ? "נושא חשוב אחד" : `־${gaps} נושאים חשובים`}`
+      : "מתאימים ברוב הדברים, עם נקודה לבדוק";
+  const topNames = (ids: number[]) => ids.map((id) => set.questions.find((q) => q.id === id)?.topic).filter(Boolean).join(", ");
+
+  // One page, top to bottom: the score and the bottom line, three boxes, the next step, a new partner, then small links.
   return (
     <Shell>
       <Brand />
-      <h1 className="animate-rise text-center font-display text-3xl font-bold">מה {other} ענה/תה</h1>
-      <p className="mb-6 mt-2 text-center text-sm text-muted-foreground">כל שאלה, והתשובה של {other} מול התשובה שלך.</p>
-
-      <div className="mb-6 text-center">
-        <div className="font-display text-7xl leading-none text-gold-gradient" dir="ltr">{pct}%</div>
-        <div className="mt-2 text-sm font-medium text-wine">{set.trial ? "התאמה בשאלות הראשונות" : "התאמה כוללת"}</div>
-      </div>
-
-      {(myTop.length > 0 || theirTop.length > 0) && (
-        <div className="mb-6 grid grid-cols-2 gap-2 text-sm">
-          {[[`הכי חשוב לך`, myTop], [`הכי חשוב ל${other}`, theirTop]].map(([label, ids]) => (
-            <div key={label as string} className="glass rounded-xl p-3">
-              <div className="mb-1 text-xs text-gold">★ {label as string}</div>
-              {(ids as number[]).length === 0 ? <div className="text-muted-foreground">לא נבחר</div> :
-                (ids as number[]).map((id) => <div key={id}>{set.questions.find((q) => q.id === id)?.topic}</div>)}
-            </div>
-          ))}
+      <section className="glass animate-rise relative mb-6 overflow-hidden rounded-2xl p-6 text-center">
+        {perfect && <Confetti />}
+        <div className="relative">
+          <div className="text-sm text-muted-foreground">
+            {me} ו{other}
+          </div>
+          <div className="mt-2 font-display text-7xl leading-none text-gold-gradient" dir="ltr">
+            {pct}%
+          </div>
+          <div className="mt-1 text-sm font-medium text-wine">{set.trial ? "התאמה בשאלות הראשונות" : "התאמה כוללת"}</div>
+          <p className={cn("mt-4 font-display text-2xl", gaps ? "text-gold" : "text-sage")}>{headline}</p>
         </div>
-      )}
+      </section>
 
-      {/* Each box names its topics, so the summary reads at a glance. */}
-      <div className="mb-6 space-y-3">
+      <div className="space-y-3">
         {counts
           .filter((b) => b.n > 0)
           .map((b) => (
@@ -620,20 +624,15 @@ function Results({
                 <span className="font-display text-lg text-foreground">{b.title}</span>
                 <span className="font-display text-2xl">{b.n}</span>
               </div>
-              <div className="mt-1 text-xs text-muted-foreground">{b.sub}</div>
-              <ul className="mt-3 divide-y divide-border">
+              <ul className="mt-2 divide-y divide-border">
                 {items
                   .filter((x) => x.bucket === b.id)
                   .map((x) => (
-                    <li key={x.question.id} className="py-2 text-sm">
-                      <span className="font-bold text-foreground">{x.question.topic}: </span>
-                      {b.id === "common" ? (
-                        <span className="text-foreground">{answerText(x.question, x.a)}</span>
-                      ) : (
-                        <span className="text-foreground">
-                          את/ה: {answerText(x.question, x.a)} · {other}: {answerText(x.question, x.b)}
-                        </span>
-                      )}
+                    <li key={x.question.id} className="py-2 text-sm text-foreground">
+                      <span className="font-bold">{x.question.topic}: </span>
+                      {b.id === "common"
+                        ? answerText(x.question, x.a)
+                        : `את/ה: ${answerText(x.question, x.a)} · ${other}: ${answerText(x.question, x.b)}`}
                     </li>
                   ))}
               </ul>
@@ -641,7 +640,41 @@ function Results({
           ))}
       </div>
 
-      <AllAnswers>
+      {(myTop.length > 0 || theirTop.length > 0) && (
+        <p className="mt-4 text-center text-sm text-muted-foreground">
+          {myTop.length > 0 && <>★ הכי חשוב לך: {topNames(myTop)}</>}
+          {myTop.length > 0 && theirTop.length > 0 && <br />}
+          {theirTop.length > 0 && <>★ הכי חשוב ל{other}: {topNames(theirTop)}</>}
+        </p>
+      )}
+
+      {end && (
+        <div className="glass my-10 rounded-2xl p-6 text-center font-display text-2xl leading-snug">
+          {end === "both" && <>שניכם רוצים להיפגש.<br />עכשיו לפחות אתם מגיעים לדייט עם קצת פחות ניחושים.</>}
+          {end === "clarify" && <>יש עניין – אבל יש משהו שכדאי לפתוח לפני שקובעים.</>}
+          {end === "no" && <>לא כל התאמה צריכה להפוך לדייט.<br />לפעמים לגלות את זה לפני הפגישה זו בדיוק התוצאה הטובה.</>}
+        </div>
+      )}
+
+      {set.trial && (
+        <UpgradeCard
+          gameId={gameId}
+          token={token}
+          other={other}
+          pending={checkoutPending}
+          question={gaps ? "למרות הפער, רוצים בכל זאת להמשיך למשחק המלא?" : "ממשיכים למשחק המלא?"}
+        />
+      )}
+
+      <a
+        href="/?new=1"
+        className="glass mt-8 block rounded-2xl border-2 border-wine p-5 text-center font-display text-xl text-wine shadow-[0_5px_0_var(--wine)]"
+      >
+        שליחה לפרטנר חדש
+      </a>
+
+      <div className="space-y-4 pb-10 pt-8">
+        <AllAnswers>
         {items.map((x, n) => {
           const b = BUCKETS.find((bb) => bb.id === x.bucket)!;
           return (
@@ -662,8 +695,6 @@ function Results({
             </div>
           );
         })}
-      </AllAnswers>
-
       {hidden.total > 0 && (
         <section className="animate-rise mt-10 space-y-4">
           <div className="border-r-4 border-gold/50 pr-3 text-gold">
@@ -710,28 +741,7 @@ function Results({
         </section>
       )}
 
-      {/* Order at the bottom: the bottom line, the full game (free stage only), a new partner, then rating last for whoever wants. */}
-      <Verdict items={items} other={other} trial={!!set.trial} />
-      {set.trial && <UpgradeCard gameId={gameId} token={token} other={other} pending={checkoutPending} />}
-
-      {end && (
-        <div className="glass my-10 rounded-2xl p-6 text-center font-display text-2xl leading-snug">
-          {end === "both" && <>שניכם רוצים להיפגש.<br />עכשיו לפחות אתם מגיעים לדייט עם קצת פחות ניחושים.</>}
-          {end === "clarify" && <>יש עניין – אבל יש משהו שכדאי לפתוח לפני שקובעים.</>}
-          {end === "no" && <>לא כל התאמה צריכה להפוך לדייט.<br />לפעמים לגלות את זה לפני הפגישה זו בדיוק התוצאה הטובה.</>}
-        </div>
-      )}
-
-      <div className="pt-8">
-        <a
-          href="/?new=1"
-          className="glass block rounded-2xl border-2 border-wine p-5 text-center font-display text-xl text-wine shadow-[0_5px_0_var(--wine)]"
-        >
-          שליחה לפרטנר חדש
-        </a>
-      </div>
-
-      <div className="pb-10">
+        </AllAnswers>
         <QuietFeedback gameId={gameId} token={token} sent={feedbackSent} />
       </div>
     </Shell>
@@ -739,43 +749,6 @@ function Results({
 }
 
 /** AI summary just for this player: match points and follow-up questions, from shared answers only. */
-/** The bottom line: where you agree, what does not fit and why, and what to talk about, straight from the answers. */
-function Verdict({ items, other, trial }: { items: ReturnType<typeof compare>; other: string; trial: boolean }) {
-  const gaps = items.filter((x) => x.bucket === "skip");
-  const talk = items.filter((x) => x.bucket === "talk");
-
-  // Every answer the same: celebrate before asking about the full game.
-  const perfect = items.length > 0 && !gaps.length && !talk.length;
-  if (perfect)
-    return (
-      <section className="glass animate-rise relative mt-10 overflow-hidden rounded-2xl p-6 text-center">
-        <Confetti />
-        <div className="relative space-y-3">
-          <div className="text-5xl" aria-hidden="true">🎉</div>
-          <h2 className="font-display text-4xl text-gold-gradient">וואו! התאמה מלאה</h2>
-          <p className="text-xl font-bold">בכל {items.length} השאלות עניתם בדיוק אותו דבר.</p>
-          <p className="text-muted-foreground">זה לא קורה הרבה. נראה שיש על מה לבנות.</p>
-          {trial && <p className="border-t border-border pt-4 font-display text-xl">ממשיכים לשאלון המלא?</p>}
-        </div>
-      </section>
-    );
-  const headline = gaps.length
-    ? `לא מתאים${gaps.length > 1 ? "ים" : ""} ב${gaps.length === 1 ? "נושא אחד" : `־${gaps.length} נושאים`} חשוב${gaps.length > 1 ? "ים" : ""}`
-    : talk.length
-      ? "מתאימים ברוב הדברים, עם נקודה לבדוק"
-      : "מתאימים בכל השאלות";
-  return (
-    <section className="glass animate-rise mt-10 space-y-4 rounded-2xl p-6 text-right">
-      <h2 className="text-center font-display text-3xl">השורה התחתונה</h2>
-      <p className={cn("text-center text-xl font-bold", gaps.length ? "text-gold" : "text-sage")}>{headline}</p>
-      {trial && (
-        <p className="border-t border-border pt-4 text-center font-display text-xl">
-          {gaps.length ? "למרות הפער, רוצים בכל זאת להמשיך למשחק המלא?" : "רוצים להמשיך למשחק המלא?"}
-        </p>
-      )}
-    </section>
-  );
-}
 
 /** A short burst of falling paper in the game's colours; still under reduced motion. */
 function Confetti() {
@@ -869,7 +842,7 @@ function FeedbackCard({ gameId, token, sent }: { gameId: string; token: string; 
 }
 
 /** End of the free stage: pay with Grow (or enter an access code) to open the deeper questions for both players. */
-function UpgradeCard({ gameId, token, other, pending }: { gameId: string; token: string; other: string; pending: boolean }) {
+function UpgradeCard({ gameId, token, other, pending, question }: { gameId: string; token: string; other: string; pending: boolean; question?: string }) {
   const checkout = useServerFn(startCheckout);
   const redeem = useServerFn(redeemCode);
   const [email, setEmail] = useState("");
@@ -916,7 +889,7 @@ function UpgradeCard({ gameId, token, other, pending }: { gameId: string; token:
 
   return (
     <section className="glass animate-rise mt-10 space-y-4 rounded-2xl border border-gold/40 p-6 text-center">
-      <h2 className="font-display text-3xl">לשלוח ל{other} את המשחק המלא?</h2>
+      <h2 className="font-display text-3xl">{question ?? `לשלוח ל${other} את המשחק המלא?`}</h2>
       <p className="text-muted-foreground">
         השאלות המעמיקות: זוגיות, כסף, ילדים, אורח חיים ועוד. {PRICE_ILS} ש״ח פותחים את המשחק המלא לך ול{other}, באותו לינק ששלחת, עם התאמה וסיכום חדשים בסוף.
       </p>
