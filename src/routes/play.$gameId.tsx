@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bell, ChevronRight, Copy, Share2, Sparkles } from "lucide-react";
 import { z } from "zod";
 import { Brand, GhostButton, GoldButton, Shell } from "@/components/alexis";
@@ -544,7 +544,7 @@ function Questionnaire({ gameId, token, state, set, onDone }: { gameId: string; 
 const BUCKETS: { id: Bucket; title: string; sub: string; tone: string }[] = [
   { id: "common", title: "יש ביניכם בסיס משותף", sub: "כאן אתם חושבים די אותו דבר.", tone: "border-sage/50 text-sage" },
   { id: "talk", title: "כדאי לדבר לפני הדייט", sub: "לא בהכרח סיבה לוותר, אבל שווה שיחה.", tone: "border-gold/50 text-gold" },
-  { id: "skip", title: "אל תדלגו על זה", sub: "פערים משמעותיים בנושאים שבאמת חשובים.", tone: "border-wine text-accent-foreground" },
+  { id: "skip", title: "לא מתאים ביניכם", sub: "פער גדול בנושא חשוב. בדרך כלל לא מתפשרים על זה.", tone: "border-wine text-accent-foreground" },
 ];
 
 function Results({
@@ -610,16 +610,38 @@ function Results({
         </div>
       )}
 
-      <div className="mb-8 grid grid-cols-3 gap-2 text-center">
-        {counts.map((b) => (
-          <div key={b.id} className={cn("glass rounded-xl border-t-4 p-3", b.tone)}>
-            <div className="font-display text-3xl">{b.n}</div>
-            <div className="mt-1 text-xs leading-tight text-foreground">{b.title}</div>
-          </div>
-        ))}
+      {/* Each box names its topics, so the summary reads at a glance. */}
+      <div className="mb-6 space-y-3">
+        {counts
+          .filter((b) => b.n > 0)
+          .map((b) => (
+            <div key={b.id} className={cn("glass rounded-2xl border-r-4 p-4 text-right", b.tone)}>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="font-display text-lg text-foreground">{b.title}</span>
+                <span className="font-display text-2xl">{b.n}</span>
+              </div>
+              <div className="mt-1 text-xs text-muted-foreground">{b.sub}</div>
+              <ul className="mt-3 divide-y divide-border">
+                {items
+                  .filter((x) => x.bucket === b.id)
+                  .map((x) => (
+                    <li key={x.question.id} className="py-2 text-sm">
+                      <span className="font-bold text-foreground">{x.question.topic}: </span>
+                      {b.id === "common" ? (
+                        <span className="text-foreground">{answerText(x.question, x.a)}</span>
+                      ) : (
+                        <span className="text-foreground">
+                          את/ה: {answerText(x.question, x.a)} · {other}: {answerText(x.question, x.b)}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ))}
       </div>
 
-      <div className="space-y-3">
+      <AllAnswers>
         {items.map((x, n) => {
           const b = BUCKETS.find((bb) => bb.id === x.bucket)!;
           return (
@@ -640,7 +662,7 @@ function Results({
             </div>
           );
         })}
-      </div>
+      </AllAnswers>
 
       {hidden.total > 0 && (
         <section className="animate-rise mt-10 space-y-4">
@@ -719,19 +741,9 @@ function Results({
 /** AI summary just for this player: match points and follow-up questions, from shared answers only. */
 /** The bottom line: where you agree, what does not fit and why, and what to talk about, straight from the answers. */
 function Verdict({ items, other, trial }: { items: ReturnType<typeof compare>; other: string; trial: boolean }) {
-  const agree = items.filter((x) => x.bucket === "common");
   const gaps = items.filter((x) => x.bucket === "skip");
   const talk = items.filter((x) => x.bucket === "talk");
-  const line = (x: (typeof items)[number]) => (
-    <li key={x.question.id} className="rounded-xl bg-muted/60 p-3">
-      <div className="font-bold">{x.question.topic}</div>
-      <div className="text-sm">
-        את/ה: {answerText(x.question, x.a)}
-        <br />
-        {other}: {answerText(x.question, x.b)}
-      </div>
-    </li>
-  );
+
   // Every answer the same: celebrate before asking about the full game.
   const perfect = items.length > 0 && !gaps.length && !talk.length;
   if (perfect)
@@ -756,32 +768,6 @@ function Verdict({ items, other, trial }: { items: ReturnType<typeof compare>; o
     <section className="glass animate-rise mt-10 space-y-4 rounded-2xl p-6 text-right">
       <h2 className="text-center font-display text-3xl">השורה התחתונה</h2>
       <p className={cn("text-center text-xl font-bold", gaps.length ? "text-gold" : "text-sage")}>{headline}</p>
-      {!trial && agree.length > 0 && (
-        <div className="space-y-2">
-          <p className="font-bold">על מה אתם מסכימים ({agree.length}):</p>
-          <div className="flex flex-wrap gap-2">
-            {agree.map((x) => (
-              <span key={x.question.id} className="rounded-full bg-sage/15 px-3 py-1 text-sm text-sage">
-                {x.question.topic}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-      {gaps.length > 0 && (
-        <div className="space-y-2">
-          <p className="font-bold">מה לא מתאים ביניכם:</p>
-          <p className="text-sm text-muted-foreground">בנושאים האלה אתם רוצים דברים שונים מהותית. זה בדרך כלל לא משהו שמתפשרים עליו.</p>
-          <ul className="space-y-2">{gaps.map(line)}</ul>
-        </div>
-      )}
-      {talk.length > 0 && (
-        <div className="space-y-2">
-          <p className="font-bold">{trial ? "מה שווה לבדוק:" : "על מה כדאי לדבר:"}</p>
-          <p className="text-sm text-muted-foreground">לא זהה, אבל קרוב. כדאי לשאול את {other} מה בדיוק התכוון/ה.</p>
-          <ul className="space-y-2">{talk.map(line)}</ul>
-        </div>
-      )}
       {trial && (
         <p className="border-t border-border pt-4 text-center font-display text-xl">
           {gaps.length ? "למרות הפער, רוצים בכל זאת להמשיך למשחק המלא?" : "רוצים להמשיך למשחק המלא?"}
@@ -814,6 +800,18 @@ function Confetti() {
 }
 
 /** The rating stays a small link at the very end; the card opens only for whoever wants to rate. */
+/** Every question with both answers, folded away under the summary for whoever wants the detail. */
+function AllAnswers({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return open ? (
+    <div className="space-y-3">{children}</div>
+  ) : (
+    <button type="button" onClick={() => setOpen(true)} className="mx-auto block text-gold underline underline-offset-4">
+      לכל התשובות, שאלה אחר שאלה
+    </button>
+  );
+}
+
 function QuietFeedback({ gameId, token, sent }: { gameId: string; token: string; sent: boolean }) {
   const [open, setOpen] = useState(false);
   if (sent) return null;
