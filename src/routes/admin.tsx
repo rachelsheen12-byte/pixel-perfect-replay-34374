@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Brand, GoldButton, Shell } from "@/components/alexis";
 import { getAdminStats } from "@/lib/admin.functions";
 
@@ -11,6 +11,8 @@ export const Route = createFileRoute("/admin")({
 
 type Stats = Exclude<Awaited<ReturnType<typeof getAdminStats>>, { error: unknown }>;
 const KEY = "alexis:admin";
+const SEEN = "alexis:admin-seen";
+const fmtTime = (s: string) => new Date(s).toLocaleString("he-IL", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
 const fmtDate = (s: string) => new Date(s).toLocaleDateString("he-IL", { day: "numeric", month: "numeric" });
 const stars = (n: number) => "★".repeat(n) + "☆".repeat(5 - n);
 
@@ -41,6 +43,46 @@ function Admin() {
       setBusy(false);
     }
   }
+
+  // While this page is open (also in a background tab), check every minute and alert on new payments and problems.
+  const seen = useRef<Set<string> | null>(null);
+  const [perm, setPerm] = useState<NotificationPermission | "unsupported">("unsupported");
+  useEffect(() => {
+    if (typeof Notification !== "undefined") setPerm(Notification.permission);
+  }, []);
+  useEffect(() => {
+    if (!stats) return;
+    const keys = [...stats.payments.map((p) => `pay:${p.tx}`), ...stats.problems.map((p) => `prob:${p.key}`)];
+    let stored: string[] = [];
+    try { stored = JSON.parse(localStorage.getItem(SEEN) || "[]"); } catch {}
+    if (!seen.current) {
+      seen.current = new Set(stored);
+      // The very first visit only remembers what is already there, so old items do not all ring at once.
+      if (!stored.length) keys.forEach((k) => seen.current!.add(k));
+    }
+    const fresh = keys.filter((k) => !seen.current!.has(k));
+    for (const k of fresh) {
+      seen.current.add(k);
+      const pay = stats.payments.find((p) => `pay:${p.tx}` === k);
+      const prob = stats.problems.find((p) => `prob:${p.key}` === k);
+      const title = pay ? `התקבל תשלום: ${pay.amount} ש״ח` : `צריך לבדוק: ${prob?.title ?? ""}`;
+      const body = pay ? `${pay.a} ו${pay.b}` : prob?.detail ?? "";
+      if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+        try { new Notification(title, { body, tag: k }); } catch {}
+      }
+    }
+    try { localStorage.setItem(SEEN, JSON.stringify([...seen.current].slice(-2000))); } catch {}
+  }, [stats]);
+  useEffect(() => {
+    if (!stats) return;
+    const id = setInterval(() => {
+      let saved = "";
+      try { saved = localStorage.getItem(KEY) || ""; } catch {}
+      if (saved) void open(saved);
+    }, 60_000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!stats]);
 
   useEffect(() => {
     let saved = "";
@@ -82,6 +124,28 @@ function Admin() {
         <h1 className="font-display text-3xl">דף מנהל</h1>
         <button onClick={() => void open(localStorage.getItem(KEY) || pw)} className="text-sm text-wine underline">רענון</button>
       </div>
+
+      {perm === "default" && (
+        <button onClick={async () => setPerm(await Notification.requestPermission())}
+          className="mt-4 w-full rounded-xl border-2 border-wine p-3 text-wine">
+          הפעלת התראות על כל תשלום ובעיה
+        </button>
+      )}
+      {perm === "granted" && <p className="mt-3 text-sm text-muted-foreground">התראות פעילות כשהדף הזה פתוח (גם ברקע). הדף בודק כל דקה.</p>}
+
+      <section className={`glass mt-6 rounded-2xl p-5 ${stats.problems.length ? "border-gold" : ""}`}>
+        <h2 className="font-display text-xl">צריך לבדוק {stats.problems.length ? `(${stats.problems.length})` : ""}</h2>
+        {stats.problems.length ? (
+          <ul className="mt-3 divide-y divide-border">
+            {stats.problems.map((p) => (
+              <li key={p.key} className="py-3">
+                <div className="flex flex-wrap justify-between gap-2"><span className="font-bold">{p.title}</span><span className="text-sm text-muted-foreground whitespace-nowrap">{fmtTime(p.at)}</span></div>
+                <p className="mt-1 text-sm">{p.detail}</p>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="mt-2 text-muted-foreground">אין בעיות פתוחות</p>}
+      </section>
 
       <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {tiles.map(([label, v]) => (
@@ -138,6 +202,42 @@ function Admin() {
             ))}
           </ul>
         ) : <p className="mt-2 text-muted-foreground">עוד אין חוות דעת</p>}
+      </section>
+
+      <section className="glass mt-6 rounded-2xl p-5">
+        <h2 className="font-display text-xl">דוח תשלומים</h2>
+        {stats.payments.length ? (
+          <>
+            <p className="mt-2">{stats.payments.length} תשלומים · סה״כ <strong>{(stats.payments.length * stats.price).toLocaleString("he-IL")} ש״ח</strong></p>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead><tr className="text-right text-muted-foreground"><th className="py-1">מתי</th><th>מי</th><th>מייל</th><th>סכום</th></tr></thead>
+                <tbody>
+                  {stats.payments.map((p) => (
+                    <tr key={p.tx} className="border-t border-border">
+                      <td className="py-2 whitespace-nowrap">{fmtTime(p.at)}</td>
+                      <td>{p.a} ו{p.b}</td>
+                      <td dir="ltr" className="text-right break-all">{p.email || ""}</td>
+                      <td className="whitespace-nowrap">{p.amount} ש״ח</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : <p className="mt-2 text-muted-foreground">עוד אין תשלומים</p>}
+      </section>
+
+      <section className="glass mt-6 rounded-2xl p-5">
+        <h2 className="font-display text-xl">כל המשתתפים ({stats.players.length})</h2>
+        <ul className="mt-3 max-h-96 divide-y divide-border overflow-y-auto text-sm">
+          {stats.players.map((p, i) => (
+            <li key={i} className="flex items-center justify-between gap-2 py-2">
+              <span><strong>{p.name}</strong> <span className="text-muted-foreground">עם {p.other}</span></span>
+              <span className="whitespace-nowrap text-muted-foreground">{p.stage} · {fmtDate(p.at)}</span>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="glass mt-6 rounded-2xl p-5">

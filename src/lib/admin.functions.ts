@@ -22,7 +22,7 @@ export const getAdminStats = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabaseAdmin
       .from("games")
-      .select("id,name_a,name_b,created_at,paid,paid_at,trial_a_at,trial_b_at,done_a_at,done_b_at,feedback_a,feedback_b,grow_transaction_id")
+      .select("id,name_a,name_b,created_at,paid,paid_at,trial_a_at,trial_b_at,done_a_at,done_b_at,feedback_a,feedback_b,grow_transaction_id,buyer_email,checkout_at")
       .order("created_at", { ascending: false })
       .limit(10000);
     if (error) return { error: "db" as const };
@@ -49,6 +49,45 @@ export const getAdminStats = createServerFn({ method: "POST" })
     }
 
     const paid = games.filter((g) => g.paid).length;
+    const now = Date.now();
+    const ago = (t: string | null) => (t ? (now - new Date(t).getTime()) / 36e5 : 0);
+
+    // Every payment that came through Grow, newest first.
+    const payments = games
+      .filter((g) => g.grow_transaction_id)
+      .map((g) => ({ id: g.id, at: g.paid_at || g.created_at, a: g.name_a, b: g.name_b, email: g.buyer_email, tx: g.grow_transaction_id as string, amount: PRICE_ILS }))
+      .sort((x, y) => y.at.localeCompare(x.at));
+
+    // Things that may need the owner's attention. Each has a stable key so the page alerts only once.
+    const problems: { key: string; at: string; title: string; detail: string }[] = [];
+    for (const g of games) {
+      const who = `${g.name_a} ו${g.name_b}`;
+      if (!g.paid && g.checkout_at && ago(g.checkout_at) > 0.5 && ago(g.checkout_at) < 24 * 14)
+        problems.push({
+          key: `pay-${g.id}-${g.checkout_at}`, at: g.checkout_at, title: `תשלום לא הושלם: ${who}`,
+          detail: `יצאו לדף התשלום${g.buyer_email ? ` (${g.buyer_email})` : ""} והמשחק לא נפתח. אם שילמו בכל זאת, כנראה שילמו במייל אחר. בדקו בגרואו.`,
+        });
+      if (g.paid && g.paid_at && !(g.done_a_at && g.done_b_at) && ago(g.paid_at) > 72 && ago(g.paid_at) < 24 * 30)
+        problems.push({
+          key: `stuck-${g.id}`, at: g.paid_at, title: `שילמו ולא סיימו: ${who}`,
+          detail: "עברו יותר מ־3 ימים מהתשלום ואחד הצדדים עוד לא סיים את המשחק המלא.",
+        });
+    }
+    for (const f of feedback)
+      if (f.stars <= 2)
+        problems.push({ key: `fb-${f.name}-${f.at}`, at: f.at, title: `דירוג נמוך (${f.stars}): ${f.name}`, detail: f.text || "בלי מילים" });
+    problems.sort((x, y) => y.at.localeCompare(x.at));
+
+    // Everyone who answered at least the first questions.
+    const players: { name: string; other: string; at: string; stage: string }[] = [];
+    for (const g of games) {
+      const stage = (done: string | null, trial: string | null) => (done ? "משחק מלא" : trial ? "5 שאלות" : "");
+      const sa = stage(g.done_a_at, g.trial_a_at);
+      const sb = stage(g.done_b_at, g.trial_b_at);
+      if (sa) players.push({ name: g.name_a, other: g.name_b, at: g.done_a_at || g.trial_a_at || g.created_at, stage: sa });
+      if (sb) players.push({ name: g.name_b, other: g.name_a, at: g.done_b_at || g.trial_b_at || g.created_at, stage: sb });
+    }
+    players.sort((x, y) => y.at.localeCompare(x.at));
     return {
       price: PRICE_ILS,
       totals: {
@@ -63,6 +102,9 @@ export const getAdminStats = createServerFn({ method: "POST" })
         starCounts: [1, 2, 3, 4, 5].map((n) => feedback.filter((f) => f.stars === n).length),
       },
       days,
+      payments,
+      problems: problems.slice(0, 100),
+      players: players.slice(0, 500),
       feedback: feedback.slice(0, 200),
       recent: games.slice(0, 50).map((g) => ({
         a: g.name_a,
