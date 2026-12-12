@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Brand, Shell } from "@/components/alexis";
 import { readPendingGame } from "@/lib/pending-game";
 import { myGames } from "@/lib/history";
-import { findPaidGame } from "@/lib/game.functions";
+import { findPaidGame, openAfterReturn } from "@/lib/game.functions";
 
 // Grow sends the buyer here after paying. It always looks like the "confirming the payment" screen (never an error),
 // then moves to the game that was paid, or to the game the payer checked out from.
@@ -16,6 +16,7 @@ export const Route = createFileRoute("/paid")({
 function Paid() {
   const navigate = useNavigate();
   const find = useServerFn(findPaidGame);
+  const openNow = useServerFn(openAfterReturn);
   const [otherBrowser, setOtherBrowser] = useState(false);
   const [sec, setSec] = useState(0);
 
@@ -42,6 +43,13 @@ function Paid() {
       return;
     }
     (async () => {
+      // Grow brought the buyer back: open the game they paid from right away (confirmed later by Grow's webhook).
+      if (pending) {
+        try {
+          const r = await openNow({ data: { gameId: pending.id, token: pending.token } });
+          if (r.opened) return go(pending.id, pending.token);
+        } catch {}
+      }
       // A paid game of this phone wins; the pending game's own page also waits for the payment, so go there quickly.
       for (let i = 0; i < 2 && !stop; i++) {
         try {
@@ -56,7 +64,7 @@ function Paid() {
     return () => {
       stop = true;
     };
-  }, [navigate, find]);
+  }, [navigate, find, openNow]);
 
   const pct = Math.min(95, Math.round(100 * (1 - Math.exp(-sec / 6))));
   return (

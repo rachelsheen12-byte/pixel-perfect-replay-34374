@@ -28,7 +28,7 @@ export const getAdminStats = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabaseAdmin
       .from("games")
-      .select("id,name_a,name_b,created_at,paid,paid_at,trial_a_at,trial_b_at,done_a_at,done_b_at,feedback_a,feedback_b,grow_transaction_id,buyer_email,checkout_at")
+      .select("id,name_a,name_b,created_at,paid,paid_at,trial_a_at,trial_b_at,done_a_at,done_b_at,feedback_a,feedback_b,grow_transaction_id,buyer_email,checkout_at,buyer_name")
       .order("created_at", { ascending: false })
       .limit(10000);
     if (error) return { error: "db" as const };
@@ -58,7 +58,7 @@ export const getAdminStats = createServerFn({ method: "POST" })
 
     const paid = games.filter((g) => g.paid).length;
     // How the full game was opened: a Grow payment, the free access code, or not opened (free 5 questions only).
-    const entry = (g: (typeof games)[number]) => (g.grow_transaction_id ? "שילמו" : g.paid ? "נכנסו עם קוד" : "חינם (5 שאלות)");
+    const entry = (g: (typeof games)[number]) => (g.grow_transaction_id ? "שילמו" : g.paid && g.buyer_name === "unconfirmed" ? "שילמו? מחכה לאישור Grow" : g.paid ? "נכנסו עם קוד" : "חינם (5 שאלות)");
     const now = Date.now();
     const ago = (t: string | null) => (t ? (now - new Date(t).getTime()) / 36e5 : 0);
 
@@ -76,6 +76,11 @@ export const getAdminStats = createServerFn({ method: "POST" })
         problems.push({
           key: `pay-${g.id}-${g.checkout_at}`, at: g.checkout_at, title: `תשלום לא הושלם: ${who}`,
           detail: `יצאו לדף התשלום${g.buyer_email ? ` (${g.buyer_email})` : ""} והמשחק לא נפתח. אם שילמו בכל זאת, כנראה שילמו במייל אחר. בדקו בגרואו.`,
+        });
+      if (g.paid && g.buyer_name === "unconfirmed" && !g.grow_transaction_id && ago(g.paid_at) > 0.25)
+        problems.push({
+          key: `unconfirmed-${g.id}`, at: g.paid_at as string, title: `נפתח בלי אישור תשלום: ${who}`,
+          detail: `המשחק נפתח כשחזרו מ־Grow, אבל Grow לא אישר תשלום${g.buyer_email ? ` (${g.buyer_email})` : ""}. בדקו בגרואו אם שילמו.`,
         });
       if (g.paid && g.paid_at && !(g.done_a_at && g.done_b_at) && ago(g.paid_at) > 72 && ago(g.paid_at) < 24 * 30)
         problems.push({
@@ -119,7 +124,7 @@ export const getAdminStats = createServerFn({ method: "POST" })
         trialsDone: games.filter((g) => g.trial_a_at && g.trial_b_at).length,
         paid,
         paidGrow: games.filter((g) => g.grow_transaction_id).length,
-        codes: games.filter((g) => g.paid && !g.grow_transaction_id).length,
+        codes: games.filter((g) => g.paid && !g.grow_transaction_id && g.buyer_name !== "unconfirmed").length,
         fullDone: games.filter((g) => g.done_a_at && g.done_b_at).length,
         ratings: feedback.length,
         avgStars: feedback.length ? feedback.reduce((s, f) => s + f.stars, 0) / feedback.length : 0,

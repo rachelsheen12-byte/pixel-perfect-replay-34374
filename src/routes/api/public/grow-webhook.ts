@@ -72,10 +72,11 @@ export const Route = createFileRoute("/api/public/grow-webhook")({
           console.info("[grow-webhook] already handled this transaction");
           return new Response("ok");
         }
-        // Match by the email the player typed before going to Grow (newest unpaid checkout with it, last 24 hours).
+        // Match by the email the player typed before going to Grow (newest checkout with it, last 24 hours) among games
+        // not yet paid, or opened on return from Grow and still waiting for this confirmation (buyer_name "unconfirmed").
         const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
         let g = email
-          ? (await supabaseAdmin.from("games").select("id").eq("paid", false).eq("buyer_email", email)
+          ? (await supabaseAdmin.from("games").select("id").or("paid.eq.false,buyer_name.eq.unconfirmed").is("grow_transaction_id", null).eq("buyer_email", email)
               .gte("checkout_at", since).order("checkout_at", { ascending: false }).limit(1).maybeSingle()).data
           : null;
         if (!g && phone)
@@ -88,8 +89,8 @@ export const Route = createFileRoute("/api/public/grow-webhook")({
         }
         const { error } = await supabaseAdmin.from("games")
           // The free-stage summaries are cleared so the full game gets its own.
-          .update({ paid: true, paid_at: new Date().toISOString(), grow_transaction_id: tx, summary_a: null, summary_b: null })
-          .eq("id", g.id).eq("paid", false);
+          .update({ paid: true, grow_transaction_id: tx, buyer_name: "confirmed" })
+          .eq("id", g.id).is("grow_transaction_id", null);
         if (error) console.error("[grow-webhook] could not mark game paid", error);
         else {
           const { markCarriedDone } = await import("@/lib/game.functions");

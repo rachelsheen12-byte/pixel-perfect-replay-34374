@@ -380,3 +380,26 @@ export const findPaidGame = createServerFn({ method: "POST" })
     const mine = data.games.find((g) => g.gameId === hit.id && (g.token === hit.token_a || g.token === hit.token_b))!;
     return { game: { id: mine.gameId, token: mine.token } };
   });
+
+/**
+ * Grow sent the buyer back to /paid: open the full game at once, without waiting for Grow's confirmation
+ * (the owner chose speed over the small risk of someone reaching /paid without paying).
+ * Only for the player who pressed pay on this game in the last 30 minutes. The game is marked "unconfirmed"
+ * until the webhook confirms it; the admin page flags games that stay unconfirmed.
+ */
+export const openAfterReturn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => access.parse(d))
+  .handler(async ({ data }) => {
+    const { g, role, supabaseAdmin } = await load(data.gameId, data.token);
+    if (g.paid) return { opened: true };
+    const recent = !!g.checkout_at && Date.now() - new Date(g.checkout_at).getTime() < 30 * 60 * 1000;
+    if (!recent || (g.buyer_name && g.buyer_name !== role)) return { opened: false };
+    const { error } = await supabaseAdmin
+      .from("games")
+      .update({ paid: true, paid_at: new Date().toISOString(), buyer_name: "unconfirmed", summary_a: null, summary_b: null })
+      .eq("id", g.id)
+      .eq("paid", false);
+    if (error) return { opened: false };
+    await markCarriedDone(g.id);
+    return { opened: true };
+  });
