@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Bell, ChevronRight, Copy, Share2, Sparkles } from "lucide-react";
 import { z } from "zod";
 import { Brand, GhostButton, GoldButton, Shell } from "@/components/alexis";
-import { getGameState, getPersonalSummary, getUsageCount, redeemCode, sendFeedback, startCheckout, submitAnswers } from "@/lib/game.functions";
+import { getGameState, getUsageCount, redeemCode, sendFeedback, startCheckout, submitAnswers } from "@/lib/game.functions";
 import { GROW_PAYMENT_LINK, PRICE_ILS } from "@/lib/grow";
 import { savePendingGame } from "@/lib/pending-game";
 import { matchPct, rememberGame } from "@/lib/history";
@@ -682,7 +682,8 @@ function Results({
       )}
 
       {/* After the five free questions: a clear verdict from the answers themselves. After the full game: Alexis's AI summary. */}
-      {set.trial ? <TrialVerdict items={items} other={other} /> : <PersonalSummaryCard gameId={gameId} token={token} other={other} />}
+      {/* The bottom line comes straight from the two sets of answers, after the free stage and after the full game alike. */}
+      <Verdict items={items} other={other} trial={!!set.trial} />
       {set.trial ? (
         <UpgradeCard gameId={gameId} token={token} other={other} pending={checkoutPending} />
       ) : (
@@ -710,8 +711,9 @@ function Results({
 }
 
 /** AI summary just for this player: match points and follow-up questions, from shared answers only. */
-/** The free stage's bottom line: what does not fit and why, straight from the two sets of answers. */
-function TrialVerdict({ items, other }: { items: ReturnType<typeof compare>; other: string }) {
+/** The bottom line: where you agree, what does not fit and why, and what to talk about, straight from the answers. */
+function Verdict({ items, other, trial }: { items: ReturnType<typeof compare>; other: string; trial: boolean }) {
+  const agree = items.filter((x) => x.bucket === "common");
   const gaps = items.filter((x) => x.bucket === "skip");
   const talk = items.filter((x) => x.bucket === "talk");
   const line = (x: (typeof items)[number]) => (
@@ -733,9 +735,9 @@ function TrialVerdict({ items, other }: { items: ReturnType<typeof compare>; oth
         <div className="relative space-y-3">
           <div className="text-5xl" aria-hidden="true">🎉</div>
           <h2 className="font-display text-4xl text-gold-gradient">וואו! התאמה מלאה</h2>
-          <p className="text-xl font-bold">בכל {items.length} השאלות החשובות עניתם בדיוק אותו דבר.</p>
+          <p className="text-xl font-bold">בכל {items.length} השאלות עניתם בדיוק אותו דבר.</p>
           <p className="text-muted-foreground">זה לא קורה הרבה. נראה שיש על מה לבנות.</p>
-          <p className="border-t border-border pt-4 font-display text-xl">ממשיכים לשאלון המלא?</p>
+          {trial && <p className="border-t border-border pt-4 font-display text-xl">ממשיכים לשאלון המלא?</p>}
         </div>
       </section>
     );
@@ -743,11 +745,23 @@ function TrialVerdict({ items, other }: { items: ReturnType<typeof compare>; oth
     ? `לא מתאים${gaps.length > 1 ? "ים" : ""} ב${gaps.length === 1 ? "נושא אחד" : `־${gaps.length} נושאים`} חשוב${gaps.length > 1 ? "ים" : ""}`
     : talk.length
       ? "מתאימים ברוב הדברים, עם נקודה לבדוק"
-      : "מתאימים בכל השאלות החשובות";
+      : "מתאימים בכל השאלות";
   return (
     <section className="glass animate-rise mt-10 space-y-4 rounded-2xl p-6 text-right">
       <h2 className="text-center font-display text-3xl">השורה התחתונה</h2>
       <p className={cn("text-center text-xl font-bold", gaps.length ? "text-gold" : "text-sage")}>{headline}</p>
+      {!trial && agree.length > 0 && (
+        <div className="space-y-2">
+          <p className="font-bold">על מה אתם מסכימים ({agree.length}):</p>
+          <div className="flex flex-wrap gap-2">
+            {agree.map((x) => (
+              <span key={x.question.id} className="rounded-full bg-sage/15 px-3 py-1 text-sm text-sage">
+                {x.question.topic}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
       {gaps.length > 0 && (
         <div className="space-y-2">
           <p className="font-bold">מה לא מתאים ביניכם:</p>
@@ -757,15 +771,16 @@ function TrialVerdict({ items, other }: { items: ReturnType<typeof compare>; oth
       )}
       {talk.length > 0 && (
         <div className="space-y-2">
-          <p className="font-bold">מה שווה לבדוק:</p>
+          <p className="font-bold">{trial ? "מה שווה לבדוק:" : "על מה כדאי לדבר:"}</p>
           <p className="text-sm text-muted-foreground">לא זהה, אבל קרוב. כדאי לשאול את {other} מה בדיוק התכוון/ה.</p>
           <ul className="space-y-2">{talk.map(line)}</ul>
         </div>
       )}
-      {!gaps.length && !talk.length && <p className="text-center">בכל חמש השאלות עניתם אותו דבר. יש על מה לבנות.</p>}
-      <p className="border-t border-border pt-4 text-center font-display text-xl">
-        {gaps.length ? "למרות הפער, רוצים בכל זאת להמשיך למשחק המלא?" : "רוצים להמשיך למשחק המלא?"}
-      </p>
+      {trial && (
+        <p className="border-t border-border pt-4 text-center font-display text-xl">
+          {gaps.length ? "למרות הפער, רוצים בכל זאת להמשיך למשחק המלא?" : "רוצים להמשיך למשחק המלא?"}
+        </p>
+      )}
     </section>
   );
 }
@@ -792,58 +807,6 @@ function Confetti() {
   );
 }
 
-function PersonalSummaryCard({ gameId, token, other }: { gameId: string; token: string; other: string }) {
-  const fetchSummary = useServerFn(getPersonalSummary);
-  const [summary, setSummary] = useState<PersonalSummary | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const run = async (refresh = false) => {
-    setBusy(true);
-    setError(null);
-    try {
-      const r = await fetchSummary({ data: { gameId, token, refresh } });
-      if (r.summary) setSummary(r.summary);
-      setError(r.error);
-    } catch {
-      setError("לא הצלחנו לכתוב את הסיכום. נסו שוב.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <section className="animate-rise mt-10 space-y-4">
-      <div className="border-r-4 border-gold/50 pr-3 text-gold">
-        <h2 className="font-display text-2xl font-bold">הסיכום האישי שלך</h2>
-        <p className="text-sm text-muted-foreground">רק את/ה רואה אותו. נכתב רק מהתשובות ששניכם הסכמתם לשתף.</p>
-      </div>
-      {summary ? (
-        <div className="glass space-y-5 rounded-2xl p-5">
-          <div>
-            <h3 className="mb-2 font-display text-xl text-sage">איפה אתם מתאימים</h3>
-            <ul className="list-disc space-y-1.5 pr-5 text-sm leading-relaxed">
-              {summary.matches.map((m, i) => <li key={i}>{m}</li>)}
-            </ul>
-          </div>
-          <div>
-            <h3 className="mb-2 font-display text-xl text-gold">שאלות לשיחה עם {other}</h3>
-            <ul className="list-disc space-y-1.5 pr-5 text-sm leading-relaxed">
-              {summary.questions.map((q, i) => <li key={i}>{q}</li>)}
-            </ul>
-          </div>
-          <GhostButton onClick={() => run(true)} disabled={busy}>{busy ? "כותבת…" : "לכתוב סיכום חדש"}</GhostButton>
-        </div>
-      ) : (
-        <GoldButton onClick={() => run()} disabled={busy} className="flex items-center justify-center gap-2">
-          <Sparkles className="h-5 w-5" />
-          {busy ? "אלקסיס כותבת לך סיכום…" : "לסיכום אישי מאלקסיס"}
-        </GoldButton>
-      )}
-      {error && <p className="text-center text-sm text-muted-foreground">{error}</p>}
-    </section>
-  );
-}
-
-/** Asks each player what they thought of the game. */
 function FeedbackCard({ gameId, token, sent }: { gameId: string; token: string; sent: boolean }) {
   const send = useServerFn(sendFeedback);
   const [stars, setStars] = useState(0);

@@ -1,3 +1,4 @@
 - Background music lives in one provider mounted in `__root` (`src/components/music.tsx`). Why: one audio player survives screen changes. The game currently has no videos.
 - The track choice is a single constant (`CHOSEN_TRACK` in `src/lib/music.ts`); keep the CC BY credit line visible. Why: tracks are Kevin MacLeod CC BY 4.0.
-- The personal AI summary (`getPersonalSummary` in `src/lib/game.functions.ts`, Claude via `src/lib/ai.ts`) is built only from `sharedItems()` in `src/lib/summary.ts` and cached per player in `games.summary_a/summary_b`. Why: never send unshared answers to the model; avoid paying per view.
+- Results end with a bottom line computed from the answers (`Verdict` in `src/routes/play.$gameId.tsx`), for the free stage and the full game alike. Why: the owner chose a clear, rule-based verdict over the AI summary.
+- The personal AI summary, no longer shown on the results page (`getPersonalSummary` in `src/lib/game.functions.ts`, Claude via `src/lib/ai.ts`) is built only from `sharedItems()` in `src/lib/summary.ts` and cached per player in `games.summary_a/summary_b`. Why: never send unshared answers to the model; avoid paying per view.
