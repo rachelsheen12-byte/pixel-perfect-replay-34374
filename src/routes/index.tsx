@@ -48,7 +48,8 @@ function Home({ startAtNames = false, me }: { startAtNames?: boolean; me?: strin
       const saved = me?.trim() || localStorage.getItem("alexis:myname");
       if (saved) {
         setNameA(saved);
-        setEditName(false);
+        // From "שליחה לפרטנר חדש" the name stays in an open field, so whoever plays can see it and change it.
+        setEditName(!!me);
       }
     } catch {}
   }, [me]);
