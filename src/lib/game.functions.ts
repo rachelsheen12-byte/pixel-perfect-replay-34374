@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { NOT_SHARED, TRIAL_SET, getSet, validAnswers, type Answer, type QuestionSet } from "@/lib/questions";
+import { CURRENT_SET, NOT_SHARED, TRIAL_SET, getSet, validAnswers, type Answer, type QuestionSet } from "@/lib/questions";
 import { sharedItems, type PersonalSummary } from "@/lib/summary";
 import { cleanEmail, looksLikeEmail } from "@/lib/email";
 
@@ -75,19 +75,35 @@ export const createGame = createServerFn({ method: "POST" })
  * the free questions, so the free results and the payment button open right away.
  */
 export const createTestGame = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ code: z.string().max(20) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ code: z.string().max(20), full: z.boolean().optional() }).parse(d))
   .handler(async ({ data }) => {
     if (data.code.trim() !== (process.env["FREE_ACCESS_CODE"] || "1234")) return { error: "הקוד שגוי" as const };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const pick = () => TRIAL_SET.questions.map((q) => Math.floor(Math.random() * q.options.length));
+    const pickFrom = (qs: { options: string[]; multi?: boolean }[]) =>
+      qs.map((q) => {
+        const n = Math.floor(Math.random() * q.options.length);
+        return q.multi ? [n] : n;
+      });
+    const pick = () => pickFrom(TRIAL_SET.questions);
     const id = rid(10);
     const token_a = rid(24);
     const now = new Date().toISOString();
+    // full: a paid game where both already answered the whole game, to check the results and Alexis's summary alone.
+    const topIds = () => CURRENT_SET.questions.filter((q) => !q.private).sort(() => Math.random() - 0.5).slice(0, 3).map((q) => q.id);
+    const full = data.full
+      ? {
+          paid: true, paid_at: now,
+          answers_a: { v: 3, answers: pickFrom(CURRENT_SET.questions), shareHealth: false, top: topIds() },
+          answers_b: { v: 3, answers: pickFrom(CURRENT_SET.questions), shareHealth: false, top: topIds() },
+          done_a_at: now, done_b_at: now,
+        }
+      : {};
     const { error } = await supabaseAdmin.from("games").insert({
       id, name_a: "בדיקה א", name_b: "בדיקה ב", token_a, token_b: rid(24), paid: false,
       trial_answers_a: { v: 3, answers: pick(), shareHealth: false, top: [] },
       trial_answers_b: { v: 3, answers: pick(), shareHealth: false, top: [] },
       trial_a_at: now, trial_b_at: now,
+      ...full,
     });
     if (error) throw new Error(`לא הצלחנו ליצור משחק בדיקה (${error.code || error.message})`);
     return { error: null, id, tokenA: token_a };

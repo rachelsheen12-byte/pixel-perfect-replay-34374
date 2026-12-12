@@ -157,11 +157,11 @@ function TestShortcut() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const go = async () => {
+  const go = async (full: boolean) => {
     setBusy(true);
     setErr("");
     try {
-      const r = await make({ data: { code } });
+      const r = await make({ data: { code, full } });
       if (r.error) {
         setErr(r.error);
         setBusy(false);
@@ -178,7 +178,7 @@ function TestShortcut() {
       <Brand />
       <div className="animate-rise space-y-5">
         <h1 className="font-display text-3xl">בדיקה מהירה</h1>
-        <p className="text-muted-foreground">משחק חדש ששני הצדדים כבר ענו בו על שאלות הפתיחה. מגיעים ישר לתוצאות ולכפתור התשלום.</p>
+        <p className="text-muted-foreground">משחק חדש ששני הצדדים כבר ענו בו, עם תשובות אקראיות. מגיעים ישר לתוצאות.</p>
         <input
           value={code}
           onChange={(e) => setCode(e.target.value)}
@@ -188,8 +188,11 @@ function TestShortcut() {
           aria-label="קוד כניסה"
           className="glass w-full rounded-xl px-4 py-4 text-center text-lg tracking-widest text-foreground outline-none focus:ring-2 focus:ring-ring"
         />
-        <GoldButton disabled={busy || !code.trim()} onClick={go}>
-          {busy ? "יוצרים…" : "למשחק בדיקה"}
+        <GoldButton disabled={busy || !code.trim()} onClick={() => go(false)}>
+          {busy ? "יוצרים…" : "בדיקת 5 שאלות הניסיון"}
+        </GoldButton>
+        <GoldButton disabled={busy || !code.trim()} onClick={() => go(true)}>
+          {busy ? "יוצרים…" : "בדיקת המשחק המלא והסיכום"}
         </GoldButton>
         {err && <p className="text-sm text-destructive">{err}</p>}
       </div>
