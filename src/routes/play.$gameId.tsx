@@ -69,12 +69,27 @@ function Play() {
       const d = q.state.data;
       if (!d) return false;
       if (d.myDone && !d.results) return 5000;
-      if (!d.paid && d.results) return d.checkoutPending || d.otherPaying ? 3000 : 6000;
+      // While a payment is on its way, check every second so the full game opens the moment Grow confirms it.
+      if (!d.paid && d.results) return d.checkoutPending || d.otherPaying ? 1000 : 6000;
       return false;
     },
     refetchIntervalInBackground: true,
+    refetchOnWindowFocus: true,
     retry: false,
   });
+  // Coming back from Grow's page: check the payment at once instead of waiting for the next poll.
+  useEffect(() => {
+    const now = () => {
+      if (document.visibilityState === "visible") void query.refetch();
+    };
+    document.addEventListener("visibilitychange", now);
+    window.addEventListener("pageshow", now);
+    return () => {
+      document.removeEventListener("visibilitychange", now);
+      window.removeEventListener("pageshow", now);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const otherDoneNotice = useOtherDoneNotice(`${gameId}:${query.data?.stage ?? ""}`, query.data);
   // Every game opened on this device goes into "המשחקים שלי" on the start screen.
   const d = query.data;
