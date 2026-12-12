@@ -71,7 +71,7 @@ export const getAdminStats = createServerFn({ method: "POST" })
     // Things that may need the owner's attention. Each has a stable key so the page alerts only once.
     const problems: { key: string; at: string; title: string; detail: string }[] = [];
     for (const g of games) {
-      const who = `${g.name_a} ו${g.name_b}`;
+      const who = `${g.name_a} עם ${g.name_b}`;
       if (!g.paid && g.checkout_at && ago(g.checkout_at) > 0.5 && ago(g.checkout_at) < 24 * 14)
         problems.push({
           key: `pay-${g.id}-${g.checkout_at}`, at: g.checkout_at, title: `תשלום לא הושלם: ${who}`,

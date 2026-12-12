@@ -212,7 +212,7 @@ function useOtherDoneNotice(gameId: string, s: GameState | undefined) {
         localStorage.setItem(k, "1");
       } catch {}
       wasWaiting.current = false;
-      if (!done) notify("סיימתם את 5 השאלות", `את/ה ו${s.otherName} סיימתם. רוצים להמשיך למשחק המלא?`);
+      if (!done) notify("סיימתם את 5 השאלות", `סיימת את 5 השאלות עם ${s.otherName}. רוצים להמשיך למשחק המלא?`);
       return;
     }
     if (!wasWaiting.current) return;
@@ -629,7 +629,7 @@ function Results({
         {perfect && <Confetti />}
         <div className="relative">
           <div className="text-sm text-muted-foreground">
-            {me} ו{other}
+            {me} עם {other}
           </div>
           <div className="mt-2 font-display text-7xl leading-none text-gold-gradient" dir="ltr">
             {pct}%

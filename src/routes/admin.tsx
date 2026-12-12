@@ -67,7 +67,7 @@ function Admin() {
       const pay = stats.payments.find((p) => `pay:${p.tx}` === k);
       const prob = stats.problems.find((p) => `prob:${p.key}` === k);
       const title = pay ? `התקבל תשלום: ${pay.amount} ש״ח` : `צריך לבדוק: ${prob?.title ?? ""}`;
-      const body = pay ? `${pay.a} ו${pay.b}` : prob?.detail ?? "";
+      const body = pay ? `${pay.a} עם ${pay.b}` : prob?.detail ?? "";
       if (typeof Notification !== "undefined" && Notification.permission === "granted") {
         try { new Notification(title, { body, tag: k }); } catch {}
       }
@@ -254,7 +254,7 @@ function Admin() {
                   {stats.payments.map((p) => (
                     <tr key={p.tx} className="border-t border-border">
                       <td className="py-2 whitespace-nowrap">{fmtTime(p.at)}</td>
-                      <td>{p.a} ו{p.b}</td>
+                      <td>{p.a} עם {p.b}</td>
                       <td dir="ltr" className="text-right break-all">{p.email || ""}</td>
                       <td className="whitespace-nowrap">{p.amount} ש״ח</td>
                     </tr>
@@ -283,7 +283,7 @@ function Admin() {
         <ul className="mt-3 divide-y divide-border text-sm">
           {stats.recent.map((g, i) => (
             <li key={i} className="flex items-center justify-between gap-2 py-2">
-              <span>{g.a} ו{g.b}</span>
+              <span>{g.a} עם {g.b}</span>
               <span className="whitespace-nowrap text-muted-foreground">{g.status} · <Entry e={g.entry} /> · {fmtDate(g.at)}</span>
             </li>
           ))}

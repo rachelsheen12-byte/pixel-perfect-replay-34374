@@ -17,7 +17,7 @@ export function MyGames({ me }: { me?: string | undefined }) {
         asking === g.id + g.token ? (
           <div key={g.id + g.token} className="glass flex flex-wrap items-center gap-3 rounded-2xl p-3">
             <span className="flex-1 text-sm">
-              להסיר את {g.me} ו{g.other} מהרשימה שלך?
+              להסיר את {g.me} עם {g.other} מהרשימה שלך?
             </span>
             <button
               type="button"
@@ -41,7 +41,7 @@ export function MyGames({ me }: { me?: string | undefined }) {
               className="glass flex flex-1 items-center justify-between gap-3 rounded-2xl px-4 py-3"
             >
               <span>
-                {g.me} ו{g.other}
+                {g.me} עם {g.other}
                 {g.trial && <span className="text-xs text-muted-foreground"> · ניסיון</span>}
               </span>
               {g.pct != null ? (
