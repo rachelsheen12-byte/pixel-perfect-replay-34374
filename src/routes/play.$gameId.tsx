@@ -710,7 +710,7 @@ function Results({
       </div>
 
       <div className="pb-10">
-        <FeedbackCard gameId={gameId} token={token} sent={feedbackSent} />
+        <QuietFeedback gameId={gameId} token={token} sent={feedbackSent} />
       </div>
     </Shell>
   );
@@ -811,6 +811,19 @@ function Confetti() {
       ))}
     </div>
   );
+}
+
+/** The rating stays a small link at the very end; the card opens only for whoever wants to rate. */
+function QuietFeedback({ gameId, token, sent }: { gameId: string; token: string; sent: boolean }) {
+  const [open, setOpen] = useState(false);
+  if (sent) return null;
+  if (!open)
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="mx-auto mt-8 block text-sm text-muted-foreground underline underline-offset-4">
+        רוצים לדרג את המשחק?
+      </button>
+    );
+  return <FeedbackCard gameId={gameId} token={token} sent={sent} />;
 }
 
 function FeedbackCard({ gameId, token, sent }: { gameId: string; token: string; sent: boolean }) {
