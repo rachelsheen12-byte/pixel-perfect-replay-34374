@@ -18,7 +18,6 @@ import {
   ending,
   getSet,
   isUsable,
-  roundSummary,
   type Answer,
   type Bucket,
   type QuestionSet,
@@ -578,8 +577,6 @@ function Results({
   const legacy = set.id === "legacy";
   // The 38-question set ended with "do we want to meet?"; the current set has no such question.
   const end = legacy && mine.length >= 30 && theirs.length >= 30 ? ending(mine[29] as number, theirs[29] as number) : null;
-  const hidden = legacy ? roundSummary(items, 6) : { total: 0, similar: 0, gaps: 0, close: 0 };
-  const privateQs = set.questions.map((q, i) => ({ q, i })).filter((x) => x.q.private);
 
   const counts = BUCKETS.map((b) => ({ ...b, n: items.filter((x) => x.bucket === b.id).length }));
   const pct = matchPct(items.map((x) => x.bucket));
@@ -674,74 +671,6 @@ function Results({
       </a>
 
       <div className="space-y-4 pb-10 pt-8">
-        <AllAnswers>
-        {items.map((x, n) => {
-          const b = BUCKETS.find((bb) => bb.id === x.bucket)!;
-          return (
-            <div key={x.question.id} className={cn("glass animate-rise rounded-xl border-r-4 p-4", b.tone)}>
-              <div className="text-xs text-muted-foreground">
-                שאלה {n + 1} · {x.question.topic}
-                {myTop.includes(x.question.id) && <span className="text-gold"> · ★ חשוב לך</span>}
-                {theirTop.includes(x.question.id) && <span className="text-gold"> · ★ חשוב ל{other}</span>}
-              </div>
-              <div className="mt-1 font-medium text-foreground">{x.question.text}</div>
-              <div className="mt-3 rounded-lg bg-gold/10 p-3">
-                <div className="text-xs text-gold">{other} ענה/תה:</div>
-                <div className="mt-0.5 text-base font-semibold text-foreground">{answerText(x.question, x.b)}</div>
-              </div>
-              <div className="mt-2 px-3 text-sm text-muted-foreground">
-                התשובה שלך: <span className="text-foreground">{answerText(x.question, x.a)}</span>
-              </div>
-            </div>
-          );
-        })}
-      {hidden.total > 0 && (
-        <section className="animate-rise mt-10 space-y-4">
-          <div className="border-r-4 border-gold/50 pr-3 text-gold">
-            <h2 className="font-display text-2xl font-bold">הנושאים שלא תמיד מדברים עליהם</h2>
-            <p className="text-sm text-muted-foreground">אין פה תשובות נכונות – רק כמה אתם קרובים.</p>
-          </div>
-          <div className="grid grid-cols-2 gap-3 text-center">
-            <div className="glass rounded-xl p-4">
-              <div className="font-display text-4xl text-sage">{hidden.similar}</div>
-              <div className="mt-1 text-sm">תשובות דומות</div>
-            </div>
-            <div className="glass rounded-xl p-4">
-              <div className="font-display text-4xl text-gold">{hidden.gaps}</div>
-              <div className="mt-1 text-sm">פערים משמעותיים</div>
-            </div>
-          </div>
-          <p className="text-center text-sm text-muted-foreground">
-            מתוך {hidden.total} שאלות{hidden.close > 0 && ` · ${hidden.close} עם הבדלים קטנים`}
-          </p>
-        </section>
-      )}
-
-      {privateQs.length > 0 && (
-        <section className="animate-rise mt-10 space-y-3">
-          <div className="border-r-4 border-gold/50 pr-3 text-gold">
-            <h2 className="font-display text-2xl font-bold">בריאות ורווחה אישית</h2>
-            <p className="text-sm text-muted-foreground">לא נכלל בחישוב ההתאמה. מוצג רק למי שהסכים/ה לשתף.</p>
-          </div>
-          {privateQs.map(({ q, i }) => (
-            <div key={q.id} className="glass rounded-xl p-4">
-              <div className="font-medium">{q.topic}</div>
-              <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
-                <div>
-                  <div className="text-xs text-muted-foreground">{me}{!myShare && " (רק את/ה רואה)"}</div>
-                  <div>{answerText(q, mine[i])}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-muted-foreground">{other}</div>
-                  <div>{answerText(q, theirs[i])}</div>
-                </div>
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
-
-        </AllAnswers>
         <QuietFeedback gameId={gameId} token={token} sent={feedbackSent} />
       </div>
     </Shell>
@@ -773,17 +702,6 @@ function Confetti() {
 }
 
 /** The rating stays a small link at the very end; the card opens only for whoever wants to rate. */
-/** Every question with both answers, folded away under the summary for whoever wants the detail. */
-function AllAnswers({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  return open ? (
-    <div className="space-y-3">{children}</div>
-  ) : (
-    <button type="button" onClick={() => setOpen(true)} className="mx-auto block text-gold underline underline-offset-4">
-      לכל התשובות, שאלה אחר שאלה
-    </button>
-  );
-}
 
 function QuietFeedback({ gameId, token, sent }: { gameId: string; token: string; sent: boolean }) {
   const [open, setOpen] = useState(false);
