@@ -515,6 +515,13 @@ function Questionnaire({ gameId, token, state, set, onDone }: { gameId: string; 
         <GoldButton
           disabled={missing >= 0 || sending || (needTop && top.length !== 3)}
           onClick={async () => {
+            // Ask for notifications right on this tap (browsers only allow the question after a tap),
+            // so whoever finishes first hears when the other side is done without looking for a link.
+            try {
+              if (typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission();
+            } catch {
+              /* not supported */
+            }
             setSending(true);
             setErr("");
             try {
