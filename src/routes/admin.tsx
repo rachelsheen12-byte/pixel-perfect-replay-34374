@@ -113,6 +113,7 @@ function Admin() {
     ["שחקנים", t.players],
     ["סיימו ניסיון (שניהם)", t.trialsDone],
     ["שילמו", t.paidGrow],
+    ["נכנסו עם קוד", t.codes],
     ["סיימו משחק מלא", t.fullDone],
     ["הכנסות משוערות", `${(t.paidGrow * stats.price).toLocaleString("he-IL")} ₪`],
   ];
@@ -234,7 +235,7 @@ function Admin() {
           {stats.players.map((p, i) => (
             <li key={i} className="flex items-center justify-between gap-2 py-2">
               <span><strong>{p.name}</strong> <span className="text-muted-foreground">עם {p.other}</span></span>
-              <span className="whitespace-nowrap text-muted-foreground">{p.stage} · {fmtDate(p.at)}</span>
+              <span className="whitespace-nowrap text-muted-foreground">{p.stage} · <Entry e={p.entry} /> · {fmtDate(p.at)}</span>
             </li>
           ))}
         </ul>
@@ -246,7 +247,7 @@ function Admin() {
           {stats.recent.map((g, i) => (
             <li key={i} className="flex items-center justify-between gap-2 py-2">
               <span>{g.a} ו{g.b}</span>
-              <span className="whitespace-nowrap text-muted-foreground">{g.status} · {fmtDate(g.at)}</span>
+              <span className="whitespace-nowrap text-muted-foreground">{g.status} · <Entry e={g.entry} /> · {fmtDate(g.at)}</span>
             </li>
           ))}
         </ul>
@@ -254,4 +255,10 @@ function Admin() {
       <p className="mt-6 text-center text-xs text-muted-foreground">הנתונים נספרים מ־{fmtDate(stats.from)}. משחקי בדיקה לא נספרים. "שילמו" = תשלומים שעברו דרך Grow.</p>
     </Shell>
   );
+}
+
+/** Paid in green, code in blue, free in grey, so the list shows at a glance who paid. */
+function Entry({ e }: { e: string }) {
+  const c = e === "שילמו" ? "text-sage font-bold" : e === "נכנסו עם קוד" ? "text-wine font-bold" : "";
+  return <span className={c}>{e}</span>;
 }

@@ -57,6 +57,8 @@ export const getAdminStats = createServerFn({ method: "POST" })
     }
 
     const paid = games.filter((g) => g.paid).length;
+    // How the full game was opened: a Grow payment, the free access code, or not opened (free 5 questions only).
+    const entry = (g: (typeof games)[number]) => (g.grow_transaction_id ? "שילמו" : g.paid ? "נכנסו עם קוד" : "חינם (5 שאלות)");
     const now = Date.now();
     const ago = (t: string | null) => (t ? (now - new Date(t).getTime()) / 36e5 : 0);
 
@@ -87,13 +89,13 @@ export const getAdminStats = createServerFn({ method: "POST" })
     problems.sort((x, y) => y.at.localeCompare(x.at));
 
     // Everyone who answered at least the first questions.
-    const players: { name: string; other: string; at: string; stage: string }[] = [];
+    const players: { name: string; other: string; at: string; stage: string; entry: string }[] = [];
     for (const g of games) {
       const stage = (done: string | null, trial: string | null) => (done ? "משחק מלא" : trial ? "5 שאלות" : "");
       const sa = stage(g.done_a_at, g.trial_a_at);
       const sb = stage(g.done_b_at, g.trial_b_at);
-      if (sa) players.push({ name: g.name_a, other: g.name_b, at: g.done_a_at || g.trial_a_at || g.created_at, stage: sa });
-      if (sb) players.push({ name: g.name_b, other: g.name_a, at: g.done_b_at || g.trial_b_at || g.created_at, stage: sb });
+      if (sa) players.push({ name: g.name_a, other: g.name_b, at: g.done_a_at || g.trial_a_at || g.created_at, stage: sa, entry: entry(g) });
+      if (sb) players.push({ name: g.name_b, other: g.name_a, at: g.done_b_at || g.trial_b_at || g.created_at, stage: sb, entry: entry(g) });
     }
     players.sort((x, y) => y.at.localeCompare(x.at));
     return {
@@ -105,6 +107,7 @@ export const getAdminStats = createServerFn({ method: "POST" })
         trialsDone: games.filter((g) => g.trial_a_at && g.trial_b_at).length,
         paid,
         paidGrow: games.filter((g) => g.grow_transaction_id).length,
+        codes: games.filter((g) => g.paid && !g.grow_transaction_id).length,
         fullDone: games.filter((g) => g.done_a_at && g.done_b_at).length,
         ratings: feedback.length,
         avgStars: feedback.length ? feedback.reduce((s, f) => s + f.stars, 0) / feedback.length : 0,
@@ -119,6 +122,7 @@ export const getAdminStats = createServerFn({ method: "POST" })
         a: g.name_a,
         b: g.name_b,
         at: g.created_at,
+        entry: entry(g),
         status: g.done_a_at && g.done_b_at ? "סיימו משחק מלא" : g.paid ? "שילמו, באמצע" : g.trial_a_at && g.trial_b_at ? "סיימו ניסיון" : "התחילו",
       })),
     };
