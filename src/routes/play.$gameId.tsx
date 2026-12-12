@@ -8,6 +8,7 @@ import { Brand, GhostButton, GoldButton, Shell } from "@/components/alexis";
 import { getGameState, getPersonalSummary, getUsageCount, redeemCode, sendFeedback, startCheckout, submitAnswers } from "@/lib/game.functions";
 import { GROW_PAYMENT_LINK, PRICE_ILS } from "@/lib/grow";
 import { savePendingGame } from "@/lib/pending-game";
+import { matchPct, rememberGame } from "@/lib/history";
 import { cleanEmail, looksLikeEmail } from "@/lib/email";
 import type { PersonalSummary } from "@/lib/summary";
 import {
@@ -74,6 +75,11 @@ function Play() {
     retry: false,
   });
   const otherDoneNotice = useOtherDoneNotice(`${gameId}:${query.data?.stage ?? ""}`, query.data);
+  // Every game opened on this device goes into "המשחקים שלי" on the start screen.
+  const d = query.data;
+  useEffect(() => {
+    if (d && token) rememberGame({ id: gameId, token, me: d.myName, other: d.otherName, trial: !d.paid });
+  }, [gameId, token, d?.myName, d?.otherName, d?.paid]);
 
   if (query.isLoading)
     return (
@@ -560,12 +566,21 @@ function Results({
   const privateQs = set.questions.map((q, i) => ({ q, i })).filter((x) => x.q.private);
 
   const counts = BUCKETS.map((b) => ({ ...b, n: items.filter((x) => x.bucket === b.id).length }));
+  const pct = matchPct(items.map((x) => x.bucket));
+  useEffect(() => {
+    rememberGame({ id: gameId, token, me, other, trial: !!set.trial, pct });
+  }, [gameId, token, me, other, set.trial, pct]);
 
   return (
     <Shell>
       <Brand />
       <h1 className="animate-rise text-center font-display text-3xl font-bold">מה {other} ענה/תה</h1>
       <p className="mb-6 mt-2 text-center text-sm text-muted-foreground">כל שאלה, והתשובה של {other} מול התשובה שלך.</p>
+
+      <div className="mb-6 text-center">
+        <div className="font-display text-7xl leading-none text-gold-gradient" dir="ltr">{pct}%</div>
+        <div className="mt-2 text-sm font-medium text-wine">{set.trial ? "התאמה בשאלות הראשונות" : "התאמה כוללת"}</div>
+      </div>
 
       {(myTop.length > 0 || theirTop.length > 0) && (
         <div className="mb-6 grid grid-cols-2 gap-2 text-sm">
