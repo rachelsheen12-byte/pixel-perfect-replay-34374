@@ -61,6 +61,7 @@ describe("current 25-question game (v3)", () => {
     expect(new Set(QUESTIONS.map((q) => q.id)).size).toBe(25);
   });
   it("has no health questions any more", () => expect(QUESTIONS.some((q) => q.private)).toBe(false));
+  it("every question is one tap (no multi-choice)", () => expect(QUESTIONS.some((q) => q.multi)).toBe(false));
   it("car is a plain yes or no", () => expect(QUESTIONS.find((q) => q.id === 31)?.options).toEqual(["כן", "לא"]));
   it("all-first answers are valid", () => expect(validAnswers(CURRENT_SET, QUESTIONS.map((q) => (q.multi ? [0] : 0)))).toBe(true));
 });
