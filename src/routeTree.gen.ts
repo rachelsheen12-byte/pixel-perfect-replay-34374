@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as PaidRouteImport } from './routes/paid'
 import { Route as PlayGameIdRouteImport } from './routes/play.$gameId'
 import { Route as ApiPublicGrowWebhookRouteImport } from './routes/api/public/grow-webhook'
@@ -17,6 +18,11 @@ import { Route as ApiPublicGrowWebhookRouteImport } from './routes/api/public/gr
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PaidRoute = PaidRouteImport.update({
@@ -37,12 +43,14 @@ const ApiPublicGrowWebhookRoute = ApiPublicGrowWebhookRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/paid': typeof PaidRoute
   '/play/$gameId': typeof PlayGameIdRoute
   '/api/public/grow-webhook': typeof ApiPublicGrowWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/paid': typeof PaidRoute
   '/play/$gameId': typeof PlayGameIdRoute
   '/api/public/grow-webhook': typeof ApiPublicGrowWebhookRoute
@@ -50,20 +58,29 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/paid': typeof PaidRoute
   '/play/$gameId': typeof PlayGameIdRoute
   '/api/public/grow-webhook': typeof ApiPublicGrowWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/paid' | '/play/$gameId' | '/api/public/grow-webhook'
+  fullPaths:
+    '/' | '/admin' | '/paid' | '/play/$gameId' | '/api/public/grow-webhook'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/paid' | '/play/$gameId' | '/api/public/grow-webhook'
-  id: '__root__' | '/' | '/paid' | '/play/$gameId' | '/api/public/grow-webhook'
+  to: '/' | '/admin' | '/paid' | '/play/$gameId' | '/api/public/grow-webhook'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/paid'
+    | '/play/$gameId'
+    | '/api/public/grow-webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
   PaidRoute: typeof PaidRoute
   PlayGameIdRoute: typeof PlayGameIdRoute
   ApiPublicGrowWebhookRoute: typeof ApiPublicGrowWebhookRoute
@@ -76,6 +93,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/paid': {
@@ -104,6 +128,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
   PaidRoute: PaidRoute,
   PlayGameIdRoute: PlayGameIdRoute,
   ApiPublicGrowWebhookRoute: ApiPublicGrowWebhookRoute,

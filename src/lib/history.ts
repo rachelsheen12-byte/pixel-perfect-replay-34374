@@ -25,13 +25,15 @@ function save(list: MyGame[]) {
 /** Adds or updates a game, newest first. A known percentage is kept when a later visit has none yet. */
 export function rememberGame(g: Omit<MyGame, "at" | "pct"> & { pct?: number | null }) {
   const list = myGames();
-  const old = list.find((x) => x.id === g.id);
+  // One game has two sides; when both are opened on the same phone, each side is kept as its own entry.
+  const same = (x: MyGame) => x.id === g.id && x.token === g.token;
+  const old = list.find(same);
   const pct = g.pct ?? (old && old.trial === g.trial ? old.pct : null);
-  save([{ ...g, pct, at: Date.now() }, ...list.filter((x) => x.id !== g.id)]);
+  save([{ ...g, pct, at: Date.now() }, ...list.filter((x) => !same(x))]);
 }
 
-export function forgetGame(id: string) {
-  save(myGames().filter((x) => x.id !== id));
+export function forgetGame(id: string, token: string) {
+  save(myGames().filter((x) => !(x.id === id && x.token === token)));
 }
 
 /** Match percentage: full credit for common ground, half for "worth talking about", none for a big gap. */

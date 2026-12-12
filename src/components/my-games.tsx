@@ -14,8 +14,8 @@ export function MyGames({ me }: { me?: string | undefined }) {
     <div className="space-y-2 text-right">
       <p className="text-sm font-bold text-gold">המשחקים שלי</p>
       {games.map((g) =>
-        asking === g.id ? (
-          <div key={g.id} className="glass flex flex-wrap items-center gap-3 rounded-2xl p-3">
+        asking === g.id + g.token ? (
+          <div key={g.id + g.token} className="glass flex flex-wrap items-center gap-3 rounded-2xl p-3">
             <span className="flex-1 text-sm">
               להסיר את {g.me} ו{g.other} מהרשימה שלך?
             </span>
@@ -23,7 +23,7 @@ export function MyGames({ me }: { me?: string | undefined }) {
               type="button"
               className="rounded-full bg-primary px-4 py-2 text-sm text-primary-foreground"
               onClick={() => {
-                forgetGame(g.id);
+                forgetGame(g.id, g.token);
                 setAll(myGames());
                 setAsking(null);
               }}
@@ -35,7 +35,7 @@ export function MyGames({ me }: { me?: string | undefined }) {
             </button>
           </div>
         ) : (
-          <div key={g.id} className="flex gap-2">
+          <div key={g.id + g.token} className="flex gap-2">
             <a
               href={`/play/${encodeURIComponent(g.id)}?t=${encodeURIComponent(g.token)}`}
               className="glass flex flex-1 items-center justify-between gap-3 rounded-2xl px-4 py-3"
@@ -56,7 +56,7 @@ export function MyGames({ me }: { me?: string | undefined }) {
               type="button"
               aria-label={`להסיר את ${g.me} ו${g.other} מהרשימה`}
               className="glass rounded-2xl px-4 text-muted-foreground"
-              onClick={() => setAsking(g.id)}
+              onClick={() => setAsking(g.id + g.token)}
             >
               ✕
             </button>
