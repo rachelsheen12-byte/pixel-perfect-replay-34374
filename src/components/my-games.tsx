@@ -1,0 +1,66 @@
+import { useEffect, useState } from "react";
+import { forgetGame, myGames, type MyGame } from "@/lib/history";
+
+/** "המשחקים שלי": games played on this device, with the match percentage once both sides finished. */
+export function MyGames({ me }: { me?: string }) {
+  const [games, setGames] = useState<MyGame[]>([]);
+  const [asking, setAsking] = useState<string | null>(null);
+  // With a name, only that player's games: a shared phone may hold games of several players.
+  useEffect(() => setGames(myGames().filter((g) => !me || g.me === me)), [me]);
+  if (!games.length) return null;
+  return (
+    <div className="space-y-2 text-right">
+      <p className="text-sm font-bold text-gold">המשחקים שלי</p>
+      {games.map((g) =>
+        asking === g.id ? (
+          <div key={g.id} className="glass flex flex-wrap items-center gap-3 rounded-2xl p-3">
+            <span className="flex-1 text-sm">
+              להסיר את {g.me} ו{g.other} מהרשימה שלך?
+            </span>
+            <button
+              type="button"
+              className="rounded-full bg-primary px-4 py-2 text-sm text-primary-foreground"
+              onClick={() => {
+                forgetGame(g.id);
+                setGames(myGames().filter((x) => !me || x.me === me));
+                setAsking(null);
+              }}
+            >
+              להסיר
+            </button>
+            <button type="button" className="rounded-full border border-border px-4 py-2 text-sm" onClick={() => setAsking(null)}>
+              ביטול
+            </button>
+          </div>
+        ) : (
+          <div key={g.id} className="flex gap-2">
+            <a
+              href={`/play/${encodeURIComponent(g.id)}?t=${encodeURIComponent(g.token)}`}
+              className="glass flex flex-1 items-center justify-between gap-3 rounded-2xl px-4 py-3"
+            >
+              <span>
+                {g.me} ו{g.other}
+                {g.trial && <span className="text-xs text-muted-foreground"> · ניסיון</span>}
+              </span>
+              {g.pct != null ? (
+                <span className="font-display text-xl text-gold" dir="ltr">
+                  {g.pct}%
+                </span>
+              ) : (
+                <span className="text-sm text-muted-foreground">ממתין לתוצאות</span>
+              )}
+            </a>
+            <button
+              type="button"
+              aria-label={`להסיר את ${g.me} ו${g.other} מהרשימה`}
+              className="glass rounded-2xl px-4 text-muted-foreground"
+              onClick={() => setAsking(g.id)}
+            >
+              ✕
+            </button>
+          </div>
+        ),
+      )}
+    </div>
+  );
+}

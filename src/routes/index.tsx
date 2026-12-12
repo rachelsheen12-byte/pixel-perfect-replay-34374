@@ -6,12 +6,16 @@ import { Brand, GoldButton, Shell } from "@/components/alexis";
 import { createGame, createTestGame } from "@/lib/game.functions";
 import { FREE_COUNT, QUESTIONS, ROUNDS } from "@/lib/questions";
 import { PRICE_ILS } from "@/lib/grow";
-import { forgetGame, myGames, type MyGame } from "@/lib/history";
+import { MyGames } from "@/components/my-games";
 
 
 export const Route = createFileRoute("/")({
   // /?test=1 shows the owner's test shortcut (needs the access code).
-  validateSearch: z.object({ test: z.union([z.string(), z.number()]).optional(), new: z.union([z.string(), z.number()]).optional() }),
+  validateSearch: z.object({
+    test: z.union([z.string(), z.number()]).optional(),
+    new: z.union([z.string(), z.number()]).optional(),
+    me: z.string().max(40).optional(),
+  }),
   head: () => ({
     meta: [
       { title: "לפני הדייט – בואו נדבר תכל׳ס" },
@@ -28,25 +32,26 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const { test, new: fresh } = Route.useSearch();
+  const { test, new: fresh, me } = Route.useSearch();
   // /?new=1 (from "שליחה לפרטנר חדש") goes straight to the names screen.
-  return test ? <TestShortcut /> : <Home startAtNames={!!fresh} />;
+  return test ? <TestShortcut /> : <Home startAtNames={!!fresh} me={me} />;
 }
 
-function Home({ startAtNames = false }: { startAtNames?: boolean }) {
+function Home({ startAtNames = false, me }: { startAtNames?: boolean; me?: string | undefined }) {
   const [step, setStep] = useState<"home" | "names">(startAtNames ? "names" : "home");
   const [nameA, setNameA] = useState("");
   // A returning player's name is remembered on this device, so only the other person's name is asked.
   const [editName, setEditName] = useState(true);
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("alexis:myname");
+      // "שליחה לפרטנר חדש" passes the name of whoever pressed it: that player starts the new game.
+      const saved = me?.trim() || localStorage.getItem("alexis:myname");
       if (saved) {
         setNameA(saved);
         setEditName(false);
       }
     } catch {}
-  }, []);
+  }, [me]);
   const [nameB, setNameB] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -200,65 +205,3 @@ function TestShortcut() {
   );
 }
 
-/** "המשחקים שלי": games played on this device, with the match percentage once both sides finished. */
-function MyGames() {
-  const [games, setGames] = useState<MyGame[]>([]);
-  const [asking, setAsking] = useState<string | null>(null);
-  useEffect(() => setGames(myGames()), []);
-  if (!games.length) return null;
-  return (
-    <div className="space-y-2 text-right">
-      <p className="text-sm font-bold text-gold">המשחקים שלי</p>
-      {games.map((g) =>
-        asking === g.id ? (
-          <div key={g.id} className="glass flex flex-wrap items-center gap-3 rounded-2xl p-3">
-            <span className="flex-1 text-sm">
-              להסיר את {g.me} ו{g.other} מהרשימה שלך?
-            </span>
-            <button
-              type="button"
-              className="rounded-full bg-primary px-4 py-2 text-sm text-primary-foreground"
-              onClick={() => {
-                forgetGame(g.id);
-                setGames(myGames());
-                setAsking(null);
-              }}
-            >
-              להסיר
-            </button>
-            <button type="button" className="rounded-full border border-border px-4 py-2 text-sm" onClick={() => setAsking(null)}>
-              ביטול
-            </button>
-          </div>
-        ) : (
-          <div key={g.id} className="flex gap-2">
-            <a
-              href={`/play/${encodeURIComponent(g.id)}?t=${encodeURIComponent(g.token)}`}
-              className="glass flex flex-1 items-center justify-between gap-3 rounded-2xl px-4 py-3"
-            >
-              <span>
-                {g.me} ו{g.other}
-                {g.trial && <span className="text-xs text-muted-foreground"> · ניסיון</span>}
-              </span>
-              {g.pct != null ? (
-                <span className="font-display text-xl text-gold" dir="ltr">
-                  {g.pct}%
-                </span>
-              ) : (
-                <span className="text-sm text-muted-foreground">ממתין לתוצאות</span>
-              )}
-            </a>
-            <button
-              type="button"
-              aria-label={`להסיר את ${g.me} ו${g.other} מהרשימה`}
-              className="glass rounded-2xl px-4 text-muted-foreground"
-              onClick={() => setAsking(g.id)}
-            >
-              ✕
-            </button>
-          </div>
-        ),
-      )}
-    </div>
-  );
-}

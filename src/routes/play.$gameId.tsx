@@ -9,6 +9,7 @@ import { getGameState, getUsageCount, redeemCode, sendFeedback, startCheckout, s
 import { GROW_PAYMENT_LINK, PRICE_ILS } from "@/lib/grow";
 import { savePendingGame } from "@/lib/pending-game";
 import { matchPct, rememberGame } from "@/lib/history";
+import { MyGames } from "@/components/my-games";
 import { cleanEmail, looksLikeEmail } from "@/lib/email";
 import type { PersonalSummary } from "@/lib/summary";
 import {
@@ -672,13 +673,14 @@ function Results({
       )}
 
       <a
-        href="/?new=1"
+        href={`/?new=1&me=${encodeURIComponent(me)}`}
         className="glass mt-8 block rounded-2xl border-2 border-wine p-5 text-center font-display text-xl text-wine shadow-[0_5px_0_var(--wine)]"
       >
         שליחה לפרטנר חדש
       </a>
 
       <div className="space-y-4 pb-10 pt-8">
+        <MyGames me={me} />
         <QuietFeedback gameId={gameId} token={token} sent={feedbackSent} />
       </div>
     </Shell>
