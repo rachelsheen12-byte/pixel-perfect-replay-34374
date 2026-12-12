@@ -77,7 +77,15 @@ function Play() {
   // Every game opened on this device goes into "המשחקים שלי" on the start screen.
   const d = query.data;
   useEffect(() => {
-    if (d && token) rememberGame({ id: gameId, token, me: d.myName, other: d.otherName, trial: !d.paid });
+    if (d && token) {
+      rememberGame({ id: gameId, token, me: d.myName, other: d.otherName, trial: !d.paid });
+      // Someone who joined by invitation also gets their name remembered, for their own next game.
+      try {
+        if (!localStorage.getItem("alexis:myname")) localStorage.setItem("alexis:myname", d.myName);
+      } catch {
+        /* storage blocked */
+      }
+    }
   }, [gameId, token, d?.myName, d?.otherName, d?.paid]);
 
   if (query.isLoading)
