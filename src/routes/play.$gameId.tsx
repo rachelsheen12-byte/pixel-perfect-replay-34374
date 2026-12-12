@@ -5,10 +5,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bell, ChevronRight, Copy, Share2, Sparkles } from "lucide-react";
 import { z } from "zod";
 import { Brand, GhostButton, GoldButton, Shell } from "@/components/alexis";
-import { getGameState, getUsageCount, redeemCode, sendFeedback, startCheckout, submitAnswers } from "@/lib/game.functions";
+import { findPaidGame, getGameState, getUsageCount, redeemCode, sendFeedback, startCheckout, submitAnswers } from "@/lib/game.functions";
 import { GROW_PAYMENT_LINK, PRICE_ILS } from "@/lib/grow";
 import { savePendingGame } from "@/lib/pending-game";
-import { matchPct, rememberGame } from "@/lib/history";
+import { matchPct, myGames, rememberGame } from "@/lib/history";
 import { LegalLinks } from "@/components/legal-page";
 import { MyGames } from "@/components/my-games";
 import { cleanEmail, looksLikeEmail } from "@/lib/email";
@@ -125,7 +125,7 @@ function Play() {
   const s = query.data;
   const set = getSet(s.version);
   if (s.results && !s.paid && s.paying && !skipPayWait)
-    return <PaymentWait other={s.otherName} onBack={() => setSkipPayWait(true)} />;
+    return <PaymentWait gameId={gameId} other={s.otherName} onBack={() => setSkipPayWait(true)} />;
   if (s.results && otherDoneNotice.show)
     return (
       <Shell className="justify-center text-center">
@@ -189,12 +189,24 @@ type GameState = Awaited<ReturnType<typeof getGameState>>;
  * Shown to the payer after Grow, until the payment is confirmed (usually a few seconds).
  * The page checks every second and moves to the full game by itself.
  */
-function PaymentWait({ other, onBack }: { other: string; onBack: () => void }) {
+function PaymentWait({ gameId, other, onBack }: { gameId: string; other: string; onBack: () => void }) {
   const [sec, setSec] = useState(0);
+  const find = useServerFn(findPaidGame);
   useEffect(() => {
     const id = setInterval(() => setSec((x) => x + 1), 1000);
     return () => clearInterval(id);
   }, []);
+  // If the payment opened another of this phone's games, go there instead of waiting here.
+  useEffect(() => {
+    if (sec % 3 !== 2) return;
+    const games = myGames().map((g) => ({ gameId: g.id, token: g.token })).filter((g) => g.gameId !== gameId).slice(0, 40);
+    if (!games.length) return;
+    find({ data: { games } })
+      .then((r) => {
+        if (r.game) window.location.href = `/play/${r.game.id}?t=${r.game.token}`;
+      })
+      .catch(() => {});
+  }, [sec, gameId, find]);
   const pct = Math.min(95, Math.round(100 * (1 - Math.exp(-sec / 6))));
   return (
     <Shell className="justify-center text-center">
@@ -745,7 +757,7 @@ function Results({
       )}
 
       <a
-        href={`/?new=1&me=${encodeURIComponent(me)}`}
+        href={`/?new=1&me=${encodeURIComponent(me)}&from=${encodeURIComponent(gameId)}&ft=${encodeURIComponent(token)}`}
         className="glass mt-8 block rounded-2xl border-2 border-wine p-5 text-center font-display text-xl text-wine shadow-[0_5px_0_var(--wine)]"
       >
         שליחה לפרטנר חדש

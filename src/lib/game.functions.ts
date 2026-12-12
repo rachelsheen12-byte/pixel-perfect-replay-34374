@@ -52,6 +52,8 @@ export const createGame = createServerFn({ method: "POST" })
       .object({
         nameA: z.string().trim().min(1).max(40),
         nameB: z.string().trim().min(1).max(40),
+        /** "שליחה לפרטנר חדש": the game it was pressed in, so that player's answers carry over and they don't answer again. */
+        from: z.object({ gameId: z.string().min(1).max(40), token: z.string().min(1).max(60) }).optional(),
       })
       .parse(d),
   )
@@ -60,8 +62,9 @@ export const createGame = createServerFn({ method: "POST" })
     const id = rid(10);
     const token_a = rid(24);
     const token_b = rid(24);
+    const carried = data.from ? await carriedAnswers(data.from.gameId, data.from.token) : {};
     const { error } = await supabaseAdmin.from("games").insert({
-      id, name_a: data.nameA, name_b: data.nameB, token_a, token_b, paid: false,
+      id, name_a: data.nameA, name_b: data.nameB, token_a, token_b, paid: false, ...carried,
     });
     if (error) {
       console.error("[createGame] Supabase insert failed:", error);
@@ -69,6 +72,38 @@ export const createGame = createServerFn({ method: "POST" })
     }
     return { id, tokenA: token_a, tokenB: token_b };
   });
+
+/**
+ * The answers a player already gave in another game, ready to be that player's side ("a") of a new game.
+ * Only answers on the current question sets (stored as v 3) carry over. Full-game answers count as done
+ * once the new game is paid (see markCarriedDone), so the new partner's results appear as soon as they finish.
+ */
+async function carriedAnswers(gameId: string, token: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: g } = await supabaseAdmin
+    .from("games")
+    .select("token_a,token_b,trial_answers_a,trial_answers_b,trial_a_at,trial_b_at,answers_a,answers_b,done_a_at,done_b_at")
+    .eq("id", gameId)
+    .maybeSingle();
+  if (!g || (token !== g.token_a && token !== g.token_b)) return {};
+  const isA = token === g.token_a;
+  const trial = isA ? g.trial_answers_a : g.trial_answers_b;
+  const full = isA ? g.answers_a : g.answers_b;
+  const fullDone = isA ? g.done_a_at : g.done_b_at;
+  const now = new Date().toISOString();
+  return {
+    ...(vOf(trial) === 3 && (isA ? g.trial_a_at : g.trial_b_at) ? { trial_answers_a: trial, trial_a_at: now } : {}),
+    ...(vOf(full) === 3 && fullDone ? { answers_a: full } : {}),
+  };
+}
+
+/** Run right after a game becomes paid: carried-over full answers count as finished. */
+export async function markCarriedDone(gameId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const now = new Date().toISOString();
+  await supabaseAdmin.from("games").update({ done_a_at: now }).eq("id", gameId).not("answers_a", "is", null).is("done_a_at", null);
+  await supabaseAdmin.from("games").update({ done_b_at: now }).eq("id", gameId).not("answers_b", "is", null).is("done_b_at", null);
+}
 
 /**
  * Owner's test shortcut: with the access code, makes a game where both players already answered
@@ -195,6 +230,7 @@ export const redeemCode = createServerFn({ method: "POST" })
     if (data.code.trim() !== (process.env["FREE_ACCESS_CODE"] || "1234")) return { error: "הקוד שגוי" };
     await supabaseAdmin.from("games")
       .update({ paid: true, paid_at: new Date().toISOString(), summary_a: null, summary_b: null }).eq("id", g.id);
+    await markCarriedDone(g.id);
     return { error: null };
   });
 
@@ -319,4 +355,28 @@ export const sendFeedback = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin.from("games").update(role === "a" ? { feedback_a: fb } : { feedback_b: fb }).eq("id", g.id);
     if (error) throw new Error("השליחה נכשלה");
     return { ok: true };
+  });
+
+/**
+ * After Grow: of the games this device knows, the one paid in the last 20 minutes.
+ * Why: the payment opens the game the payer checked out from; this sends the device there even if it returned to another game.
+ */
+export const findPaidGame = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ games: z.array(access).max(40) }).parse(d))
+  .handler(async ({ data }) => {
+    if (!data.games.length) return { game: null };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const since = new Date(Date.now() - 20 * 60 * 1000).toISOString();
+    const { data: rows } = await supabaseAdmin
+      .from("games")
+      .select("id,token_a,token_b,paid_at")
+      .in("id", [...new Set(data.games.map((g) => g.gameId))])
+      .eq("paid", true)
+      .gte("paid_at", since);
+    const hit = (rows ?? [])
+      .filter((r) => data.games.some((g) => g.gameId === r.id && (g.token === r.token_a || g.token === r.token_b)))
+      .sort((x, y) => (y.paid_at ?? "").localeCompare(x.paid_at ?? ""))[0];
+    if (!hit) return { game: null };
+    const mine = data.games.find((g) => g.gameId === hit.id && (g.token === hit.token_a || g.token === hit.token_b))!;
+    return { game: { id: mine.gameId, token: mine.token } };
   });

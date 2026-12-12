@@ -91,7 +91,11 @@ export const Route = createFileRoute("/api/public/grow-webhook")({
           .update({ paid: true, paid_at: new Date().toISOString(), grow_transaction_id: tx, summary_a: null, summary_b: null })
           .eq("id", g.id).eq("paid", false);
         if (error) console.error("[grow-webhook] could not mark game paid", error);
-        else console.info("[grow-webhook] game opened", { gameId: g.id });
+        else {
+          const { markCarriedDone } = await import("@/lib/game.functions");
+          await markCarriedDone(g.id);
+          console.info("[grow-webhook] game opened", { gameId: g.id });
+        }
         return new Response("ok");
       },
     },

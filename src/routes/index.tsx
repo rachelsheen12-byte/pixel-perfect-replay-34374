@@ -16,6 +16,9 @@ export const Route = createFileRoute("/")({
     test: z.union([z.string(), z.number()]).optional(),
     new: z.union([z.string(), z.number()]).optional(),
     me: z.string().max(40).optional(),
+    /** The game "שליחה לפרטנר חדש" was pressed in, and that player's link token: their answers carry over. */
+    from: z.string().max(40).optional(),
+    ft: z.string().max(60).optional(),
   }),
   head: () => ({
     meta: [
@@ -33,12 +36,12 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const { test, new: fresh, me } = Route.useSearch();
+  const { test, new: fresh, me, from, ft } = Route.useSearch();
   // /?new=1 (from "שליחה לפרטנר חדש") goes straight to the names screen.
-  return test ? <TestShortcut /> : <Home startAtNames={!!fresh} me={me} />;
+  return test ? <TestShortcut /> : <Home startAtNames={!!fresh} me={me} from={from && ft ? { gameId: from, token: ft } : undefined} />;
 }
 
-function Home({ startAtNames = false, me }: { startAtNames?: boolean; me?: string | undefined }) {
+function Home({ startAtNames = false, me, from }: { startAtNames?: boolean; me?: string | undefined; from?: { gameId: string; token: string } | undefined }) {
   const [step, setStep] = useState<"home" | "names">(startAtNames ? "names" : "home");
   const [nameA, setNameA] = useState("");
   // A returning player's name is remembered on this device, so only the other person's name is asked.
@@ -68,7 +71,7 @@ function Home({ startAtNames = false, me }: { startAtNames?: boolean; me?: strin
     setBusy(true);
     setErr("");
     try {
-      const g = await create({ data: { nameA, nameB } });
+      const g = await create({ data: { nameA, nameB, ...(from ? { from } : {}) } });
       // The device's own name is kept only from its own start screen, not from a game started for someone else.
       if (!me)
         try {
