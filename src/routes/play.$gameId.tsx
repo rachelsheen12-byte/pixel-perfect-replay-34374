@@ -555,7 +555,7 @@ function Questionnaire({ gameId, token, state, set, onDone }: { gameId: string; 
             <div className="text-sm text-gold">
               {set.unit} {round.number} · שאלה {cur.i + 1} מתוך {TOTAL}
             </div>
-            <h2 className="mt-3 font-display text-3xl font-bold leading-snug">{q.text}</h2>
+            <h2 key={q.text} tabIndex={-1} ref={(el) => el?.focus({ preventScroll: true })} className="mt-3 font-display text-3xl font-bold leading-snug outline-none">{q.text}</h2>
             {q.multi && <p className="mt-2 text-sm text-muted-foreground">ניתן לבחור יותר מתשובה אחת.</p>}
           </div>
           <div className="space-y-3">
@@ -565,6 +565,7 @@ function Questionnaire({ gameId, token, state, set, onDone }: { gameId: string; 
               return (
                 <button
                   key={oi}
+                  aria-pressed={sel}
                   onClick={() => {
                     if (q.multi) {
                       setAnswers((a) =>

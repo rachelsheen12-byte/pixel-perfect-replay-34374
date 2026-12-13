@@ -33,6 +33,8 @@ export function LegalLinks() {
       <Link to="/privacy" className="underline">מדיניות פרטיות</Link>
       {" · "}
       <Link to="/terms" className="underline">תנאי שימוש</Link>
+      {" · "}
+      <Link to="/accessibility" className="underline">הצהרת נגישות</Link>
     </p>
   );
 }

@@ -117,4 +117,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .confetti-piece { animation: none; opacity: 0; }
+  .animate-rise, .animate-breathe { animation: none; }
 }
+/* Accessibility (IS 5568): a clear outline on whatever the keyboard is on. */
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
