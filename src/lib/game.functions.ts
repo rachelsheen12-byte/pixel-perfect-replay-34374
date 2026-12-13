@@ -72,6 +72,8 @@ export const createGame = createServerFn({ method: "POST" })
         nameB: z.string().trim().min(1).max(40),
         /** "שליחה לפרטנר חדש": the game it was pressed in, so that player's answers carry over and they don't answer again. */
         from: z.object({ gameId: z.string().min(1).max(40), token: z.string().min(1).max(60) }).optional(),
+        /** The admin password saved on the owner's devices: her games are saved as tests and left out of /admin. */
+        owner: z.string().max(200).optional(),
       })
       .parse(d),
   )
@@ -87,6 +89,11 @@ export const createGame = createServerFn({ method: "POST" })
     if (error) {
       console.error("[createGame] Supabase insert failed:", error);
       throw new Error(`לא הצלחנו ליצור משחק (${error.code || error.message})`);
+    }
+    if (data.owner) {
+      const { passwordOk } = await import("@/lib/admin.functions");
+      // Before 0008_owner_tests.sql is run the column is missing and this does nothing; the game is still created.
+      if (passwordOk(data.owner) === "ok") await supabaseAdmin.from("games").update({ owner_test: true } as never).eq("id", id);
     }
     return { id, tokenA: token_a, tokenB: token_b };
   });

@@ -90,3 +90,7 @@ CREATE TABLE IF NOT EXISTS public.support_tickets (
 );
 GRANT ALL ON public.support_tickets TO service_role;
 ALTER TABLE public.support_tickets ENABLE ROW LEVEL SECURITY;
+
+-- 0008_owner_tests.sql
+-- The owner's own test games, kept in the database so every device of hers (phone, computer) leaves them out of /admin.
+ALTER TABLE public.games ADD COLUMN IF NOT EXISTS owner_test boolean NOT NULL DEFAULT false;

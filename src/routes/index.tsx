@@ -71,7 +71,9 @@ function Home({ startAtNames = false, me, from }: { startAtNames?: boolean; me?:
     setBusy(true);
     setErr("");
     try {
-      const g = await create({ data: { nameA, nameB, ...(from ? { from } : {}) } });
+      let owner = "";
+      try { owner = localStorage.getItem("alexis:admin") || ""; } catch {}
+      const g = await create({ data: { nameA, nameB, ...(from ? { from } : {}), ...(owner ? { owner } : {}) } });
       // The device's own name is kept only from its own start screen, not from a game started for someone else.
       if (!me)
         try {

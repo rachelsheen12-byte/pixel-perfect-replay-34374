@@ -53,7 +53,8 @@ function Admin() {
     setBusy(true);
     setMsg("");
     try {
-      const r = await load({ data: { password, tests: testIds() } });
+      const untests = readMarks().filter((m) => m.startsWith("-")).map((m) => m.slice(1)).slice(-1000);
+      const r = await load({ data: { password, tests: testIds(), untests } });
       if ("error" in r) {
         if (r.error === "missing") setMsg("עוד לא נקבעה סיסמה. צריך להוסיף ADMIN_PASSWORD בורסל.");
         else if (r.error === "wrong") setMsg("הסיסמה לא נכונה");
@@ -320,7 +321,7 @@ function Admin() {
 
       <section className="mt-6 rounded-2xl border-2 border-dashed border-border p-5">
         <h2 className="font-display text-xl">הבדיקות שלי ({stats.tests.length})</h2>
-        <p className="mt-1 text-sm text-muted-foreground">משחקים ששיחקת במכשיר הזה, או שסימנת כבדיקה. הם לא נספרים בשום מספר למעלה.</p>
+        <p className="mt-1 text-sm text-muted-foreground">משחקים ששיחקת בטלפון או במחשב שלך (בכל מכשיר שנכנסת ממנו לדף המנהל), משחקים ששולמו מהמייל שלך, ומשחקים שסימנת כבדיקה. הם לא נספרים בשום מספר למעלה.</p>
         {stats.tests.length ? (
           <ul className="mt-3 divide-y divide-border text-sm">
             {stats.tests.map((g) => (

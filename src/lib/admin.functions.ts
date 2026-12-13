@@ -4,14 +4,14 @@ import { timingSafeEqual } from "node:crypto";
 import { PRICE_ILS } from "@/lib/grow";
 
 /**
- * The admin page counts only games from this moment on (the owner asked to start fresh on 12.12.2026).
+ * The admin page counts only games from this moment on (the owner asked to start fresh again on 13.12.2026).
  * Older games are not deleted: their links still work, and clearing this brings them back into the numbers.
  */
-const STATS_FROM = "2026-12-12T11:55:00Z";
+const STATS_FROM = "2026-12-13T12:50:00Z";
 
 type Fb = { stars?: number; text?: string | null; at?: string } | null;
 
-function passwordOk(given: string) {
+export function passwordOk(given: string) {
   const want = process.env["ADMIN_PASSWORD"];
   if (!want) return "missing" as const;
   const a = Buffer.from(given);
@@ -22,7 +22,7 @@ function passwordOk(given: string) {
 /** Owner-only overview: how many played, payments, ratings and written feedback. */
 export const getAdminStats = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    z.object({ password: z.string().max(200), tests: z.array(z.string().max(40)).max(1000).optional() }).parse(d),
+    z.object({ password: z.string().max(200), tests: z.array(z.string().max(40)).max(1000).optional(), untests: z.array(z.string().max(40)).max(1000).optional() }).parse(d),
   )
   .handler(async ({ data }) => {
     const check = passwordOk(data.password);
@@ -30,7 +30,7 @@ export const getAdminStats = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabaseAdmin
       .from("games")
-      .select("id,name_a,name_b,created_at,paid,paid_at,trial_a_at,trial_b_at,done_a_at,done_b_at,feedback_a,feedback_b,grow_transaction_id,buyer_email,checkout_at,buyer_name")
+      .select("*")
       .order("created_at", { ascending: false })
       .limit(10000);
     if (error) return { error: "db" as const };
@@ -38,7 +38,18 @@ export const getAdminStats = createServerFn({ method: "POST" })
     const all = (rows ?? []).filter((g) => !(g.name_a === "בדיקה א" && g.name_b === "בדיקה ב"));
     // Ratings and written feedback are kept from every game; everything else counts from STATS_FROM.
     // Games the owner marked as her own tests (kept on her phone) are listed apart and left out of every number.
-    const testIds = new Set(data.tests ?? []);
+    // Her tests are the games this device sent, those saved as hers in the database (from any of her devices),
+    // and any game paid with an email one of her tests used. This device's list is saved too, so her other devices see it.
+    const untests = new Set(data.untests ?? []);
+    const testIds = new Set([...(data.tests ?? []), ...all.filter((g) => (g as { owner_test?: boolean }).owner_test).map((g) => g.id)].filter((id) => !untests.has(id)));
+    const ownerEmails = new Set(all.filter((g) => testIds.has(g.id) && g.buyer_email).map((g) => String(g.buyer_email).toLowerCase()));
+    for (const g of all) if (g.buyer_email && ownerEmails.has(String(g.buyer_email).toLowerCase()) && !untests.has(g.id)) testIds.add(g.id);
+    if (all[0] && "owner_test" in all[0]) {
+      const add = all.filter((g) => testIds.has(g.id) && !(g as { owner_test?: boolean }).owner_test).map((g) => g.id);
+      const del = all.filter((g) => untests.has(g.id) && (g as { owner_test?: boolean }).owner_test).map((g) => g.id);
+      if (add.length) await supabaseAdmin.from("games").update({ owner_test: true } as never).in("id", add);
+      if (del.length) await supabaseAdmin.from("games").update({ owner_test: false } as never).in("id", del);
+    }
     const testGames = all.filter((g) => testIds.has(g.id));
     const games = all.filter((g) => g.created_at >= STATS_FROM && !testIds.has(g.id));
 
