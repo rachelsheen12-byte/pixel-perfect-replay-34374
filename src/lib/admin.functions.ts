@@ -21,7 +21,9 @@ function passwordOk(given: string) {
 
 /** Owner-only overview: how many played, payments, ratings and written feedback. */
 export const getAdminStats = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ password: z.string().max(200) }).parse(d))
+  .inputValidator((d: unknown) =>
+    z.object({ password: z.string().max(200), tests: z.array(z.string().max(40)).max(1000).optional() }).parse(d),
+  )
   .handler(async ({ data }) => {
     const check = passwordOk(data.password);
     if (check !== "ok") return { error: check };
@@ -35,10 +37,14 @@ export const getAdminStats = createServerFn({ method: "POST" })
     // Test games made from the test buttons are left out of every number.
     const all = (rows ?? []).filter((g) => !(g.name_a === "בדיקה א" && g.name_b === "בדיקה ב"));
     // Ratings and written feedback are kept from every game; everything else counts from STATS_FROM.
-    const games = all.filter((g) => g.created_at >= STATS_FROM);
+    // Games the owner marked as her own tests (kept on her phone) are listed apart and left out of every number.
+    const testIds = new Set(data.tests ?? []);
+    const testGames = all.filter((g) => testIds.has(g.id));
+    const games = all.filter((g) => g.created_at >= STATS_FROM && !testIds.has(g.id));
 
     const feedback: { name: string; other: string; stars: number; text: string | null; at: string }[] = [];
     for (const g of all) {
+      if (testIds.has(g.id)) continue;
       for (const [fb, name, other] of [
         [g.feedback_a as Fb, g.name_a, g.name_b],
         [g.feedback_b as Fb, g.name_b, g.name_a],
@@ -137,7 +143,16 @@ export const getAdminStats = createServerFn({ method: "POST" })
       problems: problems.slice(0, 100),
       players: players.slice(0, 500),
       feedback: feedback.slice(0, 200),
+      tests: testGames.slice(0, 200).map((g) => ({
+        id: g.id,
+        a: g.name_a,
+        b: g.name_b,
+        at: g.created_at,
+        entry: entry(g),
+        status: g.done_a_at && g.done_b_at ? "סיימו משחק מלא" : g.paid ? "המשחק המלא נפתח" : g.trial_a_at && g.trial_b_at ? "סיימו ניסיון" : "התחילו",
+      })),
       recent: games.slice(0, 50).map((g) => ({
+        id: g.id,
         a: g.name_a,
         b: g.name_b,
         at: g.created_at,

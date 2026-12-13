@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { Brand, GoldButton, Shell } from "@/components/alexis";
 import { getAdminStats, setTicketStatus } from "@/lib/admin.functions";
+import { myGames } from "@/lib/history";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "דף מנהל · לפני הדייט" }, { name: "robots", content: "noindex" }] }),
@@ -12,9 +13,33 @@ export const Route = createFileRoute("/admin")({
 type Stats = Exclude<Awaited<ReturnType<typeof getAdminStats>>, { error: unknown }>;
 const KEY = "alexis:admin";
 const SEEN = "alexis:admin-seen";
+/** The owner's own tests: games played on this device, plus games she marks by hand ("+id"), minus ones she unmarks ("-id"). */
+const TESTS = "alexis:admin-tests";
+function readMarks(): string[] {
+  try { return JSON.parse(localStorage.getItem(TESTS) || "[]"); } catch { return []; }
+}
+function testIds(): string[] {
+  const marks = readMarks();
+  const ids = new Set<string>();
+  try { myGames().forEach((g) => ids.add(g.id)); } catch {}
+  for (const m of marks) {
+    if (m.startsWith("+")) ids.add(m.slice(1));
+    if (m.startsWith("-")) ids.delete(m.slice(1));
+  }
+  return [...ids].slice(0, 1000);
+}
+function setMark(id: string, test: boolean) {
+  const marks = readMarks().filter((m) => m.slice(1) !== id);
+  marks.push((test ? "+" : "-") + id);
+  try { localStorage.setItem(TESTS, JSON.stringify(marks.slice(-1000))); } catch {}
+}
 const fmtTime = (s: string) => new Date(s).toLocaleString("he-IL", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
 const fmtDate = (s: string) => new Date(s).toLocaleDateString("he-IL", { day: "numeric", month: "numeric" });
 const stars = (n: number) => "★".repeat(n) + "☆".repeat(5 - n);
+
+function savedPw() {
+  try { return localStorage.getItem(KEY) || ""; } catch { return ""; }
+}
 
 function Admin() {
   const load = useServerFn(getAdminStats);
@@ -28,7 +53,7 @@ function Admin() {
     setBusy(true);
     setMsg("");
     try {
-      const r = await load({ data: { password } });
+      const r = await load({ data: { password, tests: testIds() } });
       if ("error" in r) {
         if (r.error === "missing") setMsg("עוד לא נקבעה סיסמה. צריך להוסיף ADMIN_PASSWORD בורסל.");
         else if (r.error === "wrong") setMsg("הסיסמה לא נכונה");
@@ -282,14 +307,35 @@ function Admin() {
         <h2 className="font-display text-xl">משחקים אחרונים</h2>
         <ul className="mt-3 divide-y divide-border text-sm">
           {stats.recent.map((g, i) => (
-            <li key={i} className="flex items-center justify-between gap-2 py-2">
+            <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span>{g.a} עם {g.b}</span>
               <span className="whitespace-nowrap text-muted-foreground">{g.status} · <Entry e={g.entry} /> · {fmtDate(g.at)}</span>
+              <button className="rounded-full border border-border px-2 py-0.5 text-xs" onClick={() => { setMark(g.id, true); void open(savedPw()); }}>
+                סימון כבדיקה שלי
+              </button>
             </li>
           ))}
         </ul>
       </section>
-      <p className="mt-6 text-center text-xs text-muted-foreground">הנתונים נספרים מ־{fmtDate(stats.from)}. משחקי בדיקה לא נספרים. "שילמו" = תשלומים שעברו דרך Grow.</p>
+
+      <section className="mt-6 rounded-2xl border-2 border-dashed border-border p-5">
+        <h2 className="font-display text-xl">הבדיקות שלי ({stats.tests.length})</h2>
+        <p className="mt-1 text-sm text-muted-foreground">משחקים ששיחקת במכשיר הזה, או שסימנת כבדיקה. הם לא נספרים בשום מספר למעלה.</p>
+        {stats.tests.length ? (
+          <ul className="mt-3 divide-y divide-border text-sm">
+            {stats.tests.map((g) => (
+              <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span>{g.a} עם {g.b}</span>
+                <span className="whitespace-nowrap text-muted-foreground">{g.status} · <Entry e={g.entry} /> · {fmtDate(g.at)}</span>
+                <button className="rounded-full border border-border px-2 py-0.5 text-xs" onClick={() => { setMark(g.id, false); void open(savedPw()); }}>
+                  זה לא בדיקה
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="mt-2 text-muted-foreground">אין בדיקות</p>}
+      </section>
+      <p className="mt-6 text-center text-xs text-muted-foreground">הנתונים נספרים מ־{fmtDate(stats.from)}. הבדיקות שלך לא נספרות. "שילמו" = תשלומים שעברו דרך Grow.</p>
     </Shell>
   );
 }
