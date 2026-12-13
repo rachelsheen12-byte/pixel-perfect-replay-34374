@@ -8,6 +8,7 @@ import { FREE_COUNT, QUESTIONS, ROUNDS } from "@/lib/questions";
 import { PRICE_ILS } from "@/lib/grow";
 import { MyGames } from "@/components/my-games";
 import { LegalLinks } from "@/components/legal-page";
+import { keyFor, newKey, saveKey } from "@/lib/e2e";
 
 
 export const Route = createFileRoute("/")({
@@ -74,6 +75,8 @@ function Home({ startAtNames = false, me, from }: { startAtNames?: boolean; me?:
       let owner = "";
       try { owner = localStorage.getItem("alexis:admin") || ""; } catch {}
       const g = await create({ data: { nameA, nameB, ...(from ? { from } : {}), ...(owner ? { owner } : {}) } });
+      // The game's encryption key. A game sent on to a new partner keeps the first game's key, so the carried answers still open.
+      saveKey(g.id, (from && keyFor(from.gameId)) || newKey());
       // The device's own name is kept only from its own start screen, not from a game started for someone else.
       if (!me)
         try {

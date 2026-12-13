@@ -14,6 +14,7 @@ import { MyGames } from "@/components/my-games";
 import { cleanEmail, looksLikeEmail } from "@/lib/email";
 import type { PersonalSummary } from "@/lib/summary";
 import {
+  NOT_SHARED,
   SKIPPED,
   answerText,
   compare,
@@ -25,6 +26,7 @@ import {
   type QuestionSet,
 } from "@/lib/questions";
 import { cn } from "@/lib/utils";
+import { keepMine, keyFromAddress, keyHash, readMine, seal, unseal } from "@/lib/e2e";
 
 export const Route = createFileRoute("/play/$gameId")({
   validateSearch: z.object({ t: z.string().optional() }),
@@ -63,7 +65,7 @@ function Play() {
   const fetchState = useServerFn(getGameState);
   const query = useQuery({
     queryKey: ["game", gameId, token],
-    queryFn: () => fetchState({ data: { gameId, token } }),
+    queryFn: () => fetchState({ data: { gameId, token } }).then((d) => openResults(gameId, d)),
     // Poll while waiting for the other player, and on the free results so a payment opens the full game for both.
     refetchInterval: (q) => {
       const d = q.state.data;
@@ -124,6 +126,17 @@ function Play() {
 
   const s = query.data;
   const set = getSet(s.version);
+  if (s.locked)
+    return (
+      <Shell className="justify-center text-center">
+        <Brand />
+        <div className="animate-rise space-y-5">
+          <h1 className="font-display text-3xl">התשובות במשחק הזה מוצפנות</h1>
+          <p className="text-lg">כדי לשמור על הפרטיות שלכם, רק המכשיר והלינק שאיתם התחלתם לשחק יכולים לפתוח אותן.</p>
+          <p className="text-muted-foreground">פתחו את המשחק מהלינק המקורי, או מהדפדפן שבו התחלתם. התשלום, אם שילמתם, כבר שמור במשחק.</p>
+        </div>
+      </Shell>
+    );
   if (s.results && !s.paid && s.paying && !skipPayWait)
     return <PaymentWait gameId={gameId} token={token} other={s.otherName} onBack={() => setSkipPayWait(true)} />;
   if (s.results && otherDoneNotice.show)
@@ -183,7 +196,40 @@ function Play() {
       }} />;
 }
 
-type GameState = Awaited<ReturnType<typeof getGameState>>;
+type GameState = Awaited<ReturnType<typeof openResults>>;
+type Sealed = { answers: Answer[]; shareHealth: boolean; top: number[] };
+
+/**
+ * Opens encrypted results in the browser with the game's key (see src/lib/e2e.ts).
+ * `locked`: the game is encrypted and this device has no key for it, so nothing can be shown or answered here.
+ */
+async function openResults(gameId: string, d: Awaited<ReturnType<typeof getGameState>>) {
+  const key = keyFromAddress(gameId);
+  const locked = d.encrypted && !key;
+  if (!d.results || !key || (!d.results.mineE && !d.results.theirsE)) return { ...d, key, locked };
+  const r = d.results;
+  try {
+    const mine = r.mineE ? await unseal<Sealed>(key, r.mineE) : { answers: r.mine, shareHealth: r.myShare, top: r.myTop };
+    const theirs = r.theirsE ? await unseal<Sealed>(key, r.theirsE) : { answers: r.theirs, shareHealth: r.theirShare, top: r.theirTop };
+    const full = readMine<Answer[]>(gameId, d.stage);
+    return {
+      ...d,
+      key,
+      locked,
+      results: {
+        ...r,
+        mine: full && full.length === mine.answers.length ? full : mine.answers,
+        theirs: theirs.answers,
+        myShare: mine.shareHealth,
+        theirShare: theirs.shareHealth,
+        myTop: mine.top ?? [],
+        theirTop: theirs.top ?? [],
+      },
+    };
+  } catch {
+    return { ...d, key, locked: true };
+  }
+}
 
 /**
  * Shown to the payer after Grow, until the payment is confirmed (usually a few seconds).
@@ -336,7 +382,7 @@ function NotifyMe({ name }: { name: string }) {
 }
 
 function inviteUrl(gameId: string, token: string) {
-  return `${window.location.origin}/play/${gameId}?t=${token}`;
+  return `${window.location.origin}/play/${gameId}?t=${token}${keyHash(gameId)}`;
 }
 
 function InviteButtons({ gameId, token, name }: { gameId: string; token: string; name: string }) {
@@ -635,7 +681,17 @@ function Questionnaire({ gameId, token, state, set, onDone }: { gameId: string; 
             setSending(true);
             setErr("");
             try {
-              await submit({ data: { gameId, token, answers: answers as Answer[], shareHealth: hasPrivate && shareHealth, top: needTop ? top : undefined } });
+              const share = hasPrivate && shareHealth;
+              const topIds = needTop ? top : undefined;
+              if (state.key && set.id !== "legacy") {
+                // Encrypted here, before it leaves the phone. Private answers the player chose not to share are left out of the copy the other side can open.
+                const shown = (answers as Answer[]).map((a, i) => (!share && set.questions[i]?.private ? NOT_SHARED : a));
+                const enc = await seal(state.key, { answers: shown, shareHealth: share, top: topIds ?? [] });
+                keepMine(gameId, state.stage, answers);
+                await submit({ data: { gameId, token, answers: [], enc, shareHealth: share } });
+              } else {
+                await submit({ data: { gameId, token, answers: answers as Answer[], shareHealth: share, top: topIds } });
+              }
               localStorage.removeItem(key);
               onDone();
             } catch {

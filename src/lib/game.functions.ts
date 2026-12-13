@@ -44,6 +44,10 @@ function trialVersionOf(...stored: unknown[]) {
 
 const STORE_V = { legacy: 3, v2: 2, v3: 3, trial: 3, "trial-old": 2 } as const;
 
+/** The encrypted copy of a player's answers (see src/lib/e2e.ts); the server cannot read it. */
+const encOf = (x: unknown) =>
+  x && typeof x === "object" && !Array.isArray(x) && typeof (x as { e?: unknown }).e === "string" ? (x as { e: string }).e : null;
+
 function unpack(x: unknown) {
   const s = x as Stored;
   if (Array.isArray(s)) return { answers: s as Answer[], shareHealth: true, top: [] as number[] };
@@ -196,6 +200,7 @@ export const getGameState = createServerFn({ method: "POST" })
     const mine = unpack(mineRaw);
     const theirs = unpack(theirsRaw);
     const bothDone = myDone && otherDone;
+    const all = [g.trial_answers_a, g.trial_answers_b, g.answers_a, g.answers_b];
     return {
       role,
       paid,
@@ -217,6 +222,8 @@ export const getGameState = createServerFn({ method: "POST" })
       /** True once this player went through the free stage, so the full game skips the welcome screens. */
       playedTrial: !!(isA ? g.trial_a_at : g.trial_b_at),
       feedbackSent: !!(isA ? g.feedback_a : g.feedback_b),
+      /** Answers in this game are encrypted in the players' browsers; the results are opened there with the game's key. */
+      encrypted: all.some((x) => encOf(x) !== null),
       results: bothDone
         ? {
             mine: mine.answers,
@@ -225,6 +232,8 @@ export const getGameState = createServerFn({ method: "POST" })
             theirShare: theirs.shareHealth,
             myTop: mine.top,
             theirTop: theirs.top,
+            mineE: encOf(mineRaw),
+            theirsE: encOf(theirsRaw),
           }
         : null,
     };
@@ -325,6 +334,8 @@ export const submitAnswers = createServerFn({ method: "POST" })
     access
       .extend({
         answers: z.array(z.union([z.number().int(), z.array(z.number().int()).max(10)])).max(60),
+        /** The answers encrypted in the browser; when sent, `answers` is empty and the server stores only this. */
+        enc: z.string().min(20).max(20000).regex(/^[A-Za-z0-9_-]+$/).optional(),
         shareHealth: z.boolean().optional(),
         top: z.array(z.number().int().min(1).max(60)).max(3).optional(),
       })
@@ -337,8 +348,8 @@ export const submitAnswers = createServerFn({ method: "POST" })
       const col = role === "a" ? "trial_a_at" : "trial_b_at";
       if (g[col]) throw new Error("התשובות כבר נשלחו");
       const tv = trialVersionOf(g.trial_answers_a, g.trial_answers_b);
-      if (!validAnswers(getSet(tv), data.answers)) throw new Error("התשובות אינן תקינות");
-      const stored = { v: STORE_V[tv], answers: data.answers, shareHealth: !!data.shareHealth, top: [] };
+      if (!data.enc && !validAnswers(getSet(tv), data.answers)) throw new Error("התשובות אינן תקינות");
+      const stored = data.enc ? { v: STORE_V[tv], e: data.enc } : { v: STORE_V[tv], answers: data.answers, shareHealth: !!data.shareHealth, top: [] };
       const now = new Date().toISOString();
       const patch = role === "a" ? { trial_answers_a: stored, trial_a_at: now } : { trial_answers_b: stored, trial_b_at: now };
       const { error } = await supabaseAdmin.from("games").update(patch).eq("id", g.id).is(col, null);
@@ -348,8 +359,13 @@ export const submitAnswers = createServerFn({ method: "POST" })
     const doneCol = role === "a" ? "done_a_at" : "done_b_at";
     if (g[doneCol]) throw new Error("התשובות כבר נשלחו");
     const version = versionOf(g.answers_a, g.answers_b);
-    if (!validAnswers(getSet(version), data.answers)) throw new Error("התשובות אינן תקינות");
-    const stored = version === "legacy" ? data.answers : { v: STORE_V[version], answers: data.answers, shareHealth: !!data.shareHealth, top: [...new Set(data.top ?? [])] };
+    if (data.enc && version === "legacy") throw new Error("התשובות אינן תקינות");
+    if (!data.enc && !validAnswers(getSet(version), data.answers)) throw new Error("התשובות אינן תקינות");
+    const stored = data.enc
+      ? { v: STORE_V[version], e: data.enc }
+      : version === "legacy"
+        ? data.answers
+        : { v: STORE_V[version], answers: data.answers, shareHealth: !!data.shareHealth, top: [...new Set(data.top ?? [])] };
     const patch =
       role === "a"
         ? { answers_a: stored, done_a_at: new Date().toISOString() }
