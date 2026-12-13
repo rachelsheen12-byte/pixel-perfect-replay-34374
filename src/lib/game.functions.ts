@@ -419,7 +419,7 @@ export const openByReturnAddress = createServerFn({ method: "POST" }).handler(as
   // Never guess: if two games pressed pay from this network address lately (e.g. two people on one Wi-Fi),
   // open neither here; each payer is then sent back to the browser of their own game.
   if (!rows || rows.length !== 1) return { game: null };
-  const g = rows[0];
+  const g = rows[0]!;
   const role = g.buyer_name === "b" ? "b" : "a";
   if (!g.paid) {
     const { error } = await supabaseAdmin
