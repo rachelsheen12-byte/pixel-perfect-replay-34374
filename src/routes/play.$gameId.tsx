@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bell, ChevronRight, Copy, Share2, Sparkles } from "lucide-react";
 import { z } from "zod";
 import { Brand, GhostButton, GoldButton, Shell } from "@/components/alexis";
-import { findPaidGame, getGameState, getUsageCount, redeemCode, sendFeedback, startCheckout, submitAnswers } from "@/lib/game.functions";
+import { findPaidGame, openAfterReturn, getGameState, getUsageCount, redeemCode, sendFeedback, startCheckout, submitAnswers } from "@/lib/game.functions";
 import { GROW_PAYMENT_LINK, PRICE_ILS } from "@/lib/grow";
 import { savePendingGame } from "@/lib/pending-game";
 import { matchPct, myGames, rememberGame } from "@/lib/history";
@@ -125,7 +125,7 @@ function Play() {
   const s = query.data;
   const set = getSet(s.version);
   if (s.results && !s.paid && s.paying && !skipPayWait)
-    return <PaymentWait gameId={gameId} other={s.otherName} onBack={() => setSkipPayWait(true)} />;
+    return <PaymentWait gameId={gameId} token={token} other={s.otherName} onBack={() => setSkipPayWait(true)} />;
   if (s.results && otherDoneNotice.show)
     return (
       <Shell className="justify-center text-center">
@@ -189,9 +189,26 @@ type GameState = Awaited<ReturnType<typeof getGameState>>;
  * Shown to the payer after Grow, until the payment is confirmed (usually a few seconds).
  * The page checks every second and moves to the full game by itself.
  */
-function PaymentWait({ gameId, other, onBack }: { gameId: string; other: string; onBack: () => void }) {
+function PaymentWait({ gameId, token, other, onBack }: { gameId: string; token: string; other: string; onBack: () => void }) {
   const [sec, setSec] = useState(0);
   const find = useServerFn(findPaidGame);
+  const openNow = useServerFn(openAfterReturn);
+  const [opening, setOpening] = useState(false);
+  const [openErr, setOpenErr] = useState("");
+  // Back from Grow by hand (not through /paid): open the paid game now; Grow's webhook confirms it later, as on /paid.
+  const openPaid = async () => {
+    setOpening(true);
+    setOpenErr("");
+    try {
+      const r = await openNow({ data: { gameId, token } });
+      if (r.opened) {
+        window.location.href = `/play/${gameId}?t=${token}`;
+        return;
+      }
+    } catch {}
+    setOpening(false);
+    setOpenErr("לא הצלחנו לפתוח עדיין. נסו שוב בעוד רגע.");
+  };
   useEffect(() => {
     const id = setInterval(() => setSec((x) => x + 1), 1000);
     return () => clearInterval(id);
@@ -218,6 +235,10 @@ function PaymentWait({ gameId, other, onBack }: { gameId: string; other: string;
         <div className="mx-auto h-2 w-full max-w-xs overflow-hidden rounded-full bg-muted">
           <div className="h-2 rounded-full bg-gold transition-all duration-1000" style={{ width: `${pct}%` }} />
         </div>
+        <GoldButton onClick={openPaid} disabled={opening}>
+          {opening ? "פותחים…" : "שילמתי, פתחו את המשחק"}
+        </GoldButton>
+        {openErr && <p className="text-sm text-destructive">{openErr}</p>}
         {sec >= 45 && (
           <p className="text-sm text-muted-foreground">
             לוקח יותר מהרגיל? ודאו שבדף התשלום כתבתם אותו מייל כמו כאן. אפשר גם ללחוץ למעלה על "צריכים עזרה?".
