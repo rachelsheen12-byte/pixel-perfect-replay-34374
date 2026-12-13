@@ -72,11 +72,11 @@ function Paid() {
       <Brand />
       <div className="animate-rise space-y-6">
         <div className="mx-auto h-16 w-16 animate-spin rounded-full border-4 border-gold/20 border-t-gold" />
-        <h1 className="font-display text-4xl">מאשרים את התשלום…</h1>
+        <h1 className="font-display text-4xl">{otherBrowser ? "התשלום התקבל" : "תודה! פותחים את המשחק המלא…"}</h1>
         {otherBrowser ? (
           <p className="text-xl">התשלום בדרך. חזרו לדפדפן שבו שיחקתם: המשחק המלא ייפתח שם לבד, תוך כמה שניות.</p>
         ) : (
-          <p className="text-xl">עוד רגע חוזרים למשחק, והמשחק המלא ייפתח לבד. אין צורך לרענן.</p>
+          <p className="text-xl">המשחק המלא נפתח עכשיו.</p>
         )}
         <div className="mx-auto h-2 w-full max-w-xs overflow-hidden rounded-full bg-muted">
           <div className="h-2 rounded-full bg-gold transition-all duration-1000" style={{ width: `${pct}%` }} />
