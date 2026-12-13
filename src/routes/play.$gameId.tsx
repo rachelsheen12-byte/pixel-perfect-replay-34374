@@ -447,7 +447,14 @@ function Questionnaire({ gameId, token, state, set, onDone }: { gameId: string; 
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [step, pre]);
+    // Accessibility: each new screen moves keyboard and screen-reader focus to its heading, not back to the top of the page.
+    const h = document.querySelector<HTMLElement>("main h1, main h2");
+    if (h && document.activeElement !== h) {
+      if (!h.hasAttribute("tabindex")) h.setAttribute("tabindex", "-1");
+      h.classList.add("outline-none");
+      h.focus({ preventScroll: true });
+    }
+  }, [step, pre, hydrated]);
 
   if (!hydrated) return null;
 
@@ -771,13 +778,14 @@ function Results({
       <section className="glass animate-rise relative mb-6 overflow-hidden rounded-2xl p-6 text-center">
         {perfect && <Confetti />}
         <div className="relative">
-          <div className="text-sm text-muted-foreground">
+          <h1 className="text-sm font-normal text-muted-foreground">
             {me} עם {other}
-          </div>
-          <div className="mt-2 font-display text-7xl leading-none text-gold-gradient" dir="ltr">
+            <span className="sr-only">: {pct}% {set.trial ? "התאמה בשאלות הראשונות" : "התאמה כוללת"}</span>
+          </h1>
+          <div aria-hidden className="mt-2 font-display text-7xl leading-none text-gold-gradient" dir="ltr">
             {pct}%
           </div>
-          <div className="mt-1 text-sm font-medium text-wine">{set.trial ? "התאמה בשאלות הראשונות" : "התאמה כוללת"}</div>
+          <div aria-hidden className="mt-1 text-sm font-medium text-wine">{set.trial ? "התאמה בשאלות הראשונות" : "התאמה כוללת"}</div>
           <p className={cn("mt-4 font-display text-2xl", gaps ? "text-gold" : "text-sage")}>{headline}</p>
         </div>
       </section>
@@ -788,8 +796,11 @@ function Results({
           .map((b) => (
             <div key={b.id} className={cn("glass rounded-2xl border-r-4 p-4 text-right", b.tone)}>
               <div className="flex items-baseline justify-between gap-3">
-                <span className="font-display text-lg text-foreground">{b.title}</span>
-                <span className="font-display text-2xl">{b.n}</span>
+                <h2 className="font-display text-lg font-normal text-foreground">
+                  {b.title}
+                  <span className="sr-only"> ({b.n} נושאים)</span>
+                </h2>
+                <span aria-hidden className="font-display text-2xl">{b.n}</span>
               </div>
               <ul className="mt-2 divide-y divide-border">
                 {items
