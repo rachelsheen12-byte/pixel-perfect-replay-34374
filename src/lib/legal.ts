@@ -1,6 +1,6 @@
 /** Who runs the game, shown in the privacy policy and the terms. */
 export const OWNER = {
-  name: "",
-  email: "",
+  name: "אלקסיס",
+  email: "rachelsheen12@gmail.com",
   updated: "13.12.2026",
 };
