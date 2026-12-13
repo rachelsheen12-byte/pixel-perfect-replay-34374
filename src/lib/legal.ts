@@ -2,5 +2,5 @@
 export const OWNER = {
   name: "",
   email: "",
-  updated: "12.12.2026",
+  updated: "13.12.2026",
 };
