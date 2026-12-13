@@ -40,14 +40,15 @@ function Paid() {
     } catch {}
     if (!games.length) {
       // Grow opened this page in a different browser than the one the game is in: find the game by this phone's
-      // network address and go straight into it here. Only if that fails, ask to go back to the game's browser.
+      // network address once Grow confirms the payment, and go straight into it here. Only if that fails, ask to go back.
       (async () => {
-        for (let i = 0; i < 3 && !stop; i++) {
+        // Grow's confirmation usually lands within seconds; keep asking for up to 90 seconds.
+        for (let i = 0; i < 45 && !stop; i++) {
           try {
             const r = await openByAddress();
             if (r.game) return go(r.game.id, r.game.token);
           } catch {}
-          await new Promise((res) => setTimeout(res, 1000));
+          await new Promise((res) => setTimeout(res, 2000));
         }
         if (!stop) setOtherBrowser(true);
       })();

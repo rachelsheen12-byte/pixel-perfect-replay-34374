@@ -234,7 +234,7 @@ export const startCheckout = createServerFn({ method: "POST" })
       return { error: "כתובת המייל לא נראית תקינה. בדקו שאין בה רווחים או טעות הקלדה." };
     }
     const { error } = await supabaseAdmin.from("games")
-      .update({ buyer_email: email, checkout_at: new Date().toISOString(), buyer_name: role, ...(ipTag() ? { buyer_phone: ipTag() } : {}) }).eq("id", g.id);
+      .update({ buyer_email: email, checkout_at: new Date().toISOString(), buyer_name: role, ...(ipTag() ? { buyer_phone: `${ipTag()}:${role}` } : {}) }).eq("id", g.id);
     if (error) throw new Error("לא הצלחנו לשמור את המייל");
     return { error: null };
   });
@@ -400,9 +400,10 @@ export const findPaidGame = createServerFn({ method: "POST" })
   });
 
 /**
- * Grow returned the buyer to /paid in a browser that does not hold the game (paid in another app or browser):
- * find the game that pressed pay from the same network address in the last 30 minutes, open it at once (as
- * openAfterReturn does) and send the buyer straight into it.
+ * Grow returned the buyer to /paid in a browser that does not hold the game (paid in another app or browser).
+ * Opens a game here only once Grow itself confirmed its payment (the webhook matched the payer's email to the email
+ * typed in the game), and only if it is the one confirmed game that pressed pay from this phone's network address in
+ * the last 15 minutes. Never guesses and never opens an unpaid game: /paid keeps asking while Grow confirms.
  */
 export const openByReturnAddress = createServerFn({ method: "POST" }).handler(async () => {
   const tag = ipTag();
@@ -411,25 +412,15 @@ export const openByReturnAddress = createServerFn({ method: "POST" }).handler(as
   const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
   const { data: rows } = await supabaseAdmin
     .from("games")
-    .select("id,token_a,token_b,paid,buyer_name,checkout_at")
-    .eq("buyer_phone", tag)
+    .select("id,token_a,token_b,buyer_phone")
+    .like("buyer_phone", `${tag}:%`)
     .gte("checkout_at", since)
-    .order("checkout_at", { ascending: false })
+    .eq("paid", true)
+    .not("grow_transaction_id", "is", null)
     .limit(2);
-  // Never guess: if two games pressed pay from this network address lately (e.g. two people on one Wi-Fi),
-  // open neither here; each payer is then sent back to the browser of their own game.
   if (!rows || rows.length !== 1) return { game: null };
   const g = rows[0]!;
-  const role = g.buyer_name === "b" ? "b" : "a";
-  if (!g.paid) {
-    const { error } = await supabaseAdmin
-      .from("games")
-      .update({ paid: true, paid_at: new Date().toISOString(), buyer_name: "unconfirmed", summary_a: null, summary_b: null })
-      .eq("id", g.id)
-      .eq("paid", false);
-    if (error) return { game: null };
-    await markCarriedDone(g.id);
-  }
+  const role = g.buyer_phone?.endsWith(":b") ? "b" : "a";
   return { game: { id: g.id, token: role === "a" ? g.token_a : g.token_b } };
 });
 
