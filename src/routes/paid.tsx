@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Brand, Shell } from "@/components/alexis";
 import { readPendingGame } from "@/lib/pending-game";
 import { myGames } from "@/lib/history";
-import { findPaidGame, openAfterReturn } from "@/lib/game.functions";
+import { findPaidGame, openAfterReturn, openByReturnAddress } from "@/lib/game.functions";
 
 // Grow sends the buyer here after paying. It always looks like the "confirming the payment" screen (never an error),
 // then moves to the game that was paid, or to the game the payer checked out from.
@@ -17,6 +17,7 @@ function Paid() {
   const navigate = useNavigate();
   const find = useServerFn(findPaidGame);
   const openNow = useServerFn(openAfterReturn);
+  const openByAddress = useServerFn(openByReturnAddress);
   const [otherBrowser, setOtherBrowser] = useState(false);
   const [sec, setSec] = useState(0);
 
@@ -38,9 +39,21 @@ function Paid() {
       games = [...(pending ? [{ gameId: pending.id, token: pending.token }] : []), ...myGames().map((g) => ({ gameId: g.id, token: g.token }))].slice(0, 40);
     } catch {}
     if (!games.length) {
-      // Grow opened this page in a different browser than the one the game is in.
-      setOtherBrowser(true);
-      return;
+      // Grow opened this page in a different browser than the one the game is in: find the game by this phone's
+      // network address and go straight into it here. Only if that fails, ask to go back to the game's browser.
+      (async () => {
+        for (let i = 0; i < 3 && !stop; i++) {
+          try {
+            const r = await openByAddress();
+            if (r.game) return go(r.game.id, r.game.token);
+          } catch {}
+          await new Promise((res) => setTimeout(res, 1000));
+        }
+        if (!stop) setOtherBrowser(true);
+      })();
+      return () => {
+        stop = true;
+      };
     }
     (async () => {
       // Grow brought the buyer back: open the game they paid from right away (confirmed later by Grow's webhook).
@@ -64,7 +77,7 @@ function Paid() {
     return () => {
       stop = true;
     };
-  }, [navigate, find, openNow]);
+  }, [navigate, find, openNow, openByAddress]);
 
   const pct = Math.min(95, Math.round(100 * (1 - Math.exp(-sec / 6))));
   return (

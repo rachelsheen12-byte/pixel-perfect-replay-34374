@@ -3,6 +3,24 @@ import { z } from "zod";
 import { CURRENT_SET, NOT_SHARED, TRIAL_SET, getSet, validAnswers, type Answer, type QuestionSet } from "@/lib/questions";
 import { sharedItems, type PersonalSummary } from "@/lib/summary";
 import { cleanEmail, looksLikeEmail } from "@/lib/email";
+import { getRequest } from "@tanstack/react-start/server";
+import { createHash } from "node:crypto";
+
+/**
+ * A short fingerprint of the caller's network address, kept at checkout in buyer_phone as "ip:<hash>" (never a real
+ * phone, so the webhook's phone match is unaffected). It lets /paid open the paid game even when Grow returns the buyer
+ * in another browser on the same phone (e.g. after paying in a payment app), where the game's link is not stored.
+ */
+function ipTag(): string | null {
+  try {
+    const h = getRequest()?.headers;
+    const ip = (h?.get("x-forwarded-for")?.split(",")[0] || h?.get("x-real-ip") || "").trim();
+    if (!ip) return null;
+    return "ip:" + createHash("sha256").update("alexis:" + ip).digest("hex").slice(0, 24);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Old games keep a plain answer array (38-question set); later games store { v, answers, shareHealth }:
@@ -216,7 +234,7 @@ export const startCheckout = createServerFn({ method: "POST" })
       return { error: "כתובת המייל לא נראית תקינה. בדקו שאין בה רווחים או טעות הקלדה." };
     }
     const { error } = await supabaseAdmin.from("games")
-      .update({ buyer_email: email, checkout_at: new Date().toISOString(), buyer_name: role }).eq("id", g.id);
+      .update({ buyer_email: email, checkout_at: new Date().toISOString(), buyer_name: role, ...(ipTag() ? { buyer_phone: ipTag() } : {}) }).eq("id", g.id);
     if (error) throw new Error("לא הצלחנו לשמור את המייל");
     return { error: null };
   });
@@ -380,6 +398,38 @@ export const findPaidGame = createServerFn({ method: "POST" })
     const mine = data.games.find((g) => g.gameId === hit.id && (g.token === hit.token_a || g.token === hit.token_b))!;
     return { game: { id: mine.gameId, token: mine.token } };
   });
+
+/**
+ * Grow returned the buyer to /paid in a browser that does not hold the game (paid in another app or browser):
+ * find the game that pressed pay from the same network address in the last 30 minutes, open it at once (as
+ * openAfterReturn does) and send the buyer straight into it.
+ */
+export const openByReturnAddress = createServerFn({ method: "POST" }).handler(async () => {
+  const tag = ipTag();
+  if (!tag) return { game: null };
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+  const { data: rows } = await supabaseAdmin
+    .from("games")
+    .select("id,token_a,token_b,paid,buyer_name,checkout_at")
+    .eq("buyer_phone", tag)
+    .gte("checkout_at", since)
+    .order("checkout_at", { ascending: false })
+    .limit(1);
+  const g = rows?.[0];
+  if (!g) return { game: null };
+  const role = g.buyer_name === "b" ? "b" : "a";
+  if (!g.paid) {
+    const { error } = await supabaseAdmin
+      .from("games")
+      .update({ paid: true, paid_at: new Date().toISOString(), buyer_name: "unconfirmed", summary_a: null, summary_b: null })
+      .eq("id", g.id)
+      .eq("paid", false);
+    if (error) return { game: null };
+    await markCarriedDone(g.id);
+  }
+  return { game: { id: g.id, token: role === "a" ? g.token_a : g.token_b } };
+});
 
 /**
  * Grow sent the buyer back to /paid: open the full game at once, without waiting for Grow's confirmation
