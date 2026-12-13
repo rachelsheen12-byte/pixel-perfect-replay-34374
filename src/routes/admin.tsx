@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { Brand, GoldButton, Shell } from "@/components/alexis";
-import { getAdminStats, setTicketStatus } from "@/lib/admin.functions";
+import { getAdminStats, removeFromMailing, setTicketStatus } from "@/lib/admin.functions";
 import { myGames } from "@/lib/history";
 
 export const Route = createFileRoute("/admin")({
@@ -44,6 +44,8 @@ function savedPw() {
 function Admin() {
   const load = useServerFn(getAdminStats);
   const setStatus = useServerFn(setTicketStatus);
+  const unsubscribe = useServerFn(removeFromMailing);
+  const [copiedList, setCopiedList] = useState(false);
   const [pw, setPw] = useState("");
   const [stats, setStats] = useState<Stats | null>(null);
   const [msg, setMsg] = useState("");
@@ -317,6 +319,46 @@ function Admin() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="glass mt-6 rounded-2xl p-5">
+        <h2 className="font-display text-xl">רשימת דיוור ({stats.mailing.length})</h2>
+        <p className="mt-1 text-sm text-muted-foreground">משלמים שסימנו שהם רוצים עדכונים ומבצעים. בכל מייל שיווקי צריך לתת אפשרות להסיר, ומי שביקש להסיר מוסר כאן.</p>
+        {!stats.mailingReady ? (
+          <p className="mt-2 text-sm text-gold">כדי לשמור את רשימת הדיוור צריך להריץ פעם אחת את קובץ ההגדרה ב־Supabase.</p>
+        ) : stats.mailing.length ? (
+          <>
+            <button
+              className="mt-3 rounded-full border border-border px-3 py-1 text-sm"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(stats.mailing.map((m) => m.email).join(", "));
+                  setCopiedList(true);
+                  setTimeout(() => setCopiedList(false), 2000);
+                } catch { /* clipboard blocked */ }
+              }}
+            >
+              {copiedList ? "הרשימה הועתקה" : "העתקת כל המיילים"}
+            </button>
+            <ul className="mt-3 divide-y divide-border text-sm">
+              {stats.mailing.map((m) => (
+                <li key={m.email} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <span dir="ltr">{m.email}</span>
+                  <span className="whitespace-nowrap text-muted-foreground">{fmtDate(m.created_at)}</span>
+                  <button
+                    className="rounded-full border border-border px-2 py-0.5 text-xs"
+                    onClick={async () => {
+                      await unsubscribe({ data: { password: savedPw(), email: m.email } });
+                      void open(savedPw());
+                    }}
+                  >
+                    הסרה מהרשימה
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : <p className="mt-2 text-muted-foreground">עוד אין נרשמים</p>}
       </section>
 
       <section className="mt-6 rounded-2xl border-2 border-dashed border-border p-5">

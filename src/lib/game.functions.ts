@@ -241,7 +241,7 @@ export const getGameState = createServerFn({ method: "POST" })
 
 /** Saves the payer's email before sending them to Grow; the Grow webhook finds the game by it. */
 export const startCheckout = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => access.extend({ email: z.string().max(200) }).parse(d))
+  .inputValidator((d: unknown) => access.extend({ email: z.string().max(200), marketing: z.boolean().optional() }).parse(d))
   .handler(async ({ data }) => {
     const { g, role, supabaseAdmin } = await load(data.gameId, data.token);
     if (g.paid) return { error: null };
@@ -252,6 +252,11 @@ export const startCheckout = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin.from("games")
       .update({ buyer_email: email, checkout_at: new Date().toISOString(), buyer_name: role, ...(ipTag() ? { buyer_phone: `${ipTag()}:${role}` } : {}) }).eq("id", g.id);
     if (error) throw new Error("לא הצלחנו לשמור את המייל");
+    // Only someone who ticked the (unticked) news box joins the mailing list. Before 0009_marketing_consent.sql is run this does nothing.
+    if (data.marketing)
+      await supabaseAdmin
+        .from("marketing_consents" as never)
+        .upsert({ email, game_id: g.id, created_at: new Date().toISOString(), unsubscribed_at: null } as never, { onConflict: "email" });
     return { error: null };
   });
 

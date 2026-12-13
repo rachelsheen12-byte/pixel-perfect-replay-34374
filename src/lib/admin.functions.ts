@@ -122,6 +122,14 @@ export const getAdminStats = createServerFn({ method: "POST" })
       }
     problems.sort((x, y) => y.at.localeCompare(x.at));
 
+    // The mailing list: payers who ticked the news box (the table exists once 0009_marketing_consent.sql was run).
+    const { data: ml, error: mlErr } = await supabaseAdmin
+      .from("marketing_consents" as never)
+      .select("email,created_at,unsubscribed_at")
+      .order("created_at", { ascending: false })
+      .limit(5000);
+    const mailing = ((ml ?? []) as { email: string; created_at: string; unsubscribed_at: string | null }[]).filter((m) => !m.unsubscribed_at);
+
     // Everyone who answered at least the first questions.
     const players: { name: string; other: string; at: string; stage: string; entry: string }[] = [];
     for (const g of games) {
@@ -149,6 +157,8 @@ export const getAdminStats = createServerFn({ method: "POST" })
       },
       days,
       payments,
+      mailing,
+      mailingReady: !mlErr,
       tickets,
       ticketsReady: !tkErr,
       problems: problems.slice(0, 100),
@@ -180,5 +190,18 @@ export const setTicketStatus = createServerFn({ method: "POST" })
     if (passwordOk(data.password) !== "ok") return { ok: false };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.from("support_tickets").update({ status: data.status }).eq("id", data.id);
+    return { ok: !error };
+  });
+
+/** Takes an email off the mailing list (kept as unsubscribed, so it is not added back by mistake). */
+export const removeFromMailing = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ password: z.string().max(200), email: z.string().max(200) }).parse(d))
+  .handler(async ({ data }) => {
+    if (passwordOk(data.password) !== "ok") return { ok: false };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("marketing_consents" as never)
+      .update({ unsubscribed_at: new Date().toISOString() } as never)
+      .eq("email", data.email.trim().toLowerCase());
     return { ok: !error };
   });

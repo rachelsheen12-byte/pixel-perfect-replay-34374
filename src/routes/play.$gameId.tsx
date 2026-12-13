@@ -961,6 +961,7 @@ function UpgradeCard({ gameId, token, other, pending, otherPaying, question }: {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [agreed, setAgreed] = useState(false);
+  const [news, setNews] = useState(false);
 
   const pay = async () => {
     if (!agreed) {
@@ -975,7 +976,7 @@ function UpgradeCard({ gameId, token, other, pending, otherPaying, question }: {
     setBusy(true);
     setErr("");
     try {
-      const r = await checkout({ data: { gameId, token, email: cleaned } });
+      const r = await checkout({ data: { gameId, token, email: cleaned, marketing: news } });
       if (r.error) {
         setErr(r.error);
         setBusy(false);
@@ -1054,6 +1055,10 @@ function UpgradeCard({ gameId, token, other, pending, otherPaying, question }: {
           <a href="/privacy" target="_blank" rel="noopener" className="text-gold underline underline-offset-4">מדיניות הפרטיות</a>
           , כולל מדיניות הביטול: המשחק נפתח מיד, ולכן אין החזר כספי, חוץ ממקרה של תקלה אצלנו.
         </span>
+      </label>
+      <label className="flex items-start gap-3 text-right text-sm">
+        <input type="checkbox" checked={news} onChange={(e) => setNews(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--gold)]" />
+        <span>אשמח לקבל במייל עדכונים ומבצעים מאלקסיס (לא חובה, ואפשר להסיר בכל עת).</span>
       </label>
       <GoldButton disabled={busy} onClick={pay}>
         {busy ? "עוברים לתשלום…" : `לתשלום ${PRICE_ILS} ש״ח`}

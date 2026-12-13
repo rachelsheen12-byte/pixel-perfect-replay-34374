@@ -94,3 +94,14 @@ ALTER TABLE public.support_tickets ENABLE ROW LEVEL SECURITY;
 -- 0008_owner_tests.sql
 -- The owner's own test games, kept in the database so every device of hers (phone, computer) leaves them out of /admin.
 ALTER TABLE public.games ADD COLUMN IF NOT EXISTS owner_test boolean NOT NULL DEFAULT false;
+
+-- 0009_marketing_consent.sql
+-- Emails of payers who ticked "send me news and offers" (unticked by default). Kept apart from the games.
+CREATE TABLE IF NOT EXISTS public.marketing_consents (
+  email text PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  game_id text,
+  unsubscribed_at timestamptz
+);
+GRANT ALL ON public.marketing_consents TO service_role;
+ALTER TABLE public.marketing_consents ENABLE ROW LEVEL SECURITY;
