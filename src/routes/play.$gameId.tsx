@@ -960,8 +960,13 @@ function UpgradeCard({ gameId, token, other, pending, otherPaying, question }: {
   const [showCode, setShowCode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [agreed, setAgreed] = useState(false);
 
   const pay = async () => {
+    if (!agreed) {
+      setErr("כדי להמשיך לתשלום צריך לסמן שקראת ואת/ה מסכים/ה לתנאי השימוש.");
+      return;
+    }
     const cleaned = cleanEmail(email);
     if (!looksLikeEmail(cleaned)) {
       setErr("כתבו כתובת מייל תקינה. צריך להשתמש באותו מייל גם בדף התשלום.");
@@ -1032,6 +1037,24 @@ function UpgradeCard({ gameId, token, other, pending, otherPaying, question }: {
         className="glass w-full rounded-xl px-4 py-4 text-center text-lg text-foreground outline-none focus:ring-2 focus:ring-ring"
       />
       <p className="text-xs text-muted-foreground">השתמשו <strong>באותו מייל</strong> גם בדף התשלום. אחרי התשלום תחזרו ישר למשחק.</p>
+      <label className="flex items-start gap-3 text-right text-sm">
+        <input
+          type="checkbox"
+          checked={agreed}
+          onChange={(e) => {
+            setAgreed(e.target.checked);
+            if (e.target.checked) setErr("");
+          }}
+          className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--gold)]"
+        />
+        <span>
+          קראתי ואני מסכים/ה ל
+          <a href="/terms" target="_blank" rel="noopener" className="text-gold underline underline-offset-4">תנאי השימוש</a>
+          {" "}ול
+          <a href="/privacy" target="_blank" rel="noopener" className="text-gold underline underline-offset-4">מדיניות הפרטיות</a>
+          , כולל מדיניות הביטול: המשחק נפתח מיד, ולכן אין החזר כספי, חוץ ממקרה של תקלה אצלנו.
+        </span>
+      </label>
       <GoldButton disabled={busy} onClick={pay}>
         {busy ? "עוברים לתשלום…" : `לתשלום ${PRICE_ILS} ש״ח`}
       </GoldButton>
