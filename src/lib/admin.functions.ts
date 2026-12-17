@@ -141,7 +141,12 @@ export const getAdminStats = createServerFn({ method: "POST" })
       if (sb) players.push({ name: g.name_b, other: g.name_a, at: g.done_b_at || g.trial_b_at || g.created_at, stage: sb, entry: entry(g) });
     }
     players.sort((x, y) => y.at.localeCompare(x.at));
+    // The one big number on top: everyone who played (answered at least once) since STATS_FROM, the owner's own games
+    // included, the fake test-button games left out. A number only, no names (owner's privacy request).
+    const since = all.filter((g) => g.created_at >= STATS_FROM);
+    const everyone = since.filter((g) => g.trial_a_at || g.done_a_at).length + since.filter((g) => g.trial_b_at || g.done_b_at).length;
     return {
+      everyone,
       price: PRICE_ILS,
       from: STATS_FROM,
       totals: {

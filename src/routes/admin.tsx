@@ -155,6 +155,11 @@ function Admin() {
         <button onClick={() => void open(localStorage.getItem(KEY) || pw)} className="text-sm text-wine underline">רענון</button>
       </div>
 
+      <section className="glass mt-6 rounded-2xl border-2 border-gold/50 p-8 text-center">
+        <div className="font-display text-7xl leading-none text-gold-gradient" dir="ltr">{stats.everyone}</div>
+        <p className="mt-3 font-display text-2xl">שיחקו עד עכשיו</p>
+      </section>
+
       {perm === "default" && (
         <button onClick={async () => setPerm(await Notification.requestPermission())}
           className="mt-4 w-full rounded-xl border-2 border-wine p-3 text-wine">
@@ -295,23 +300,11 @@ function Admin() {
       </section>
 
       <section className="glass mt-6 rounded-2xl p-5">
-        <h2 className="font-display text-xl">כל המשתתפים ({stats.players.length})</h2>
-        <ul className="mt-3 max-h-96 divide-y divide-border overflow-y-auto text-sm">
-          {stats.players.map((p, i) => (
-            <li key={i} className="flex items-center justify-between gap-2 py-2">
-              <span><strong>{p.name}</strong> <span className="text-muted-foreground">עם {p.other}</span></span>
-              <span className="whitespace-nowrap text-muted-foreground">{p.stage} · <Entry e={p.entry} /> · {fmtDate(p.at)}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="glass mt-6 rounded-2xl p-5">
         <h2 className="font-display text-xl">משחקים אחרונים</h2>
         <ul className="mt-3 divide-y divide-border text-sm">
           {stats.recent.map((g, i) => (
             <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span>{g.a} עם {g.b}</span>
+              <span>משחק</span>
               <span className="whitespace-nowrap text-muted-foreground">{g.status} · <Entry e={g.entry} /> · {fmtDate(g.at)}</span>
               <button className="rounded-full border border-border px-2 py-0.5 text-xs" onClick={() => { setMark(g.id, true); void open(savedPw()); }}>
                 סימון כבדיקה שלי
@@ -368,7 +361,7 @@ function Admin() {
           <ul className="mt-3 divide-y divide-border text-sm">
             {stats.tests.map((g) => (
               <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span>{g.a} עם {g.b}</span>
+                <span>משחק</span>
                 <span className="whitespace-nowrap text-muted-foreground">{g.status} · <Entry e={g.entry} /> · {fmtDate(g.at)}</span>
                 <button className="rounded-full border border-border px-2 py-0.5 text-xs" onClick={() => { setMark(g.id, false); void open(savedPw()); }}>
                   זה לא בדיקה
