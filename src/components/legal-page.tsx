@@ -27,16 +27,28 @@ export function Contact() {
 }
 
 /** Small links at the bottom of the main pages. */
-/** Shown under every "start" button: pressing it is the player's consent to the terms and privacy policy. */
-export function ConsentNote() {
+/**
+ * A required, unticked checkbox above every "start" button: no one plays without actively agreeing to the terms,
+ * the privacy policy, being 18+, and playing entirely at their own risk. Why: the owner asked for the strongest
+ * possible consent during the free pilot.
+ */
+export function ConsentCheck({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <p className="text-center text-xs text-muted-foreground">
-      בלחיצה על "מתחילים" אני מאשר/ת שאני בן/בת 18 ומעלה, שקראתי ואני מסכים/ה ל
-      <Link to="/terms" target="_blank" className="underline">תנאי השימוש</Link>
-      {" "}ול
-      <Link to="/privacy" target="_blank" className="underline">מדיניות הפרטיות</Link>
-      , שאני מסכים/ה שהתשובות שלי, כולל תשובות בנושאים אישיים, יישמרו כמתואר בה, ושהשימוש במשחק ומסירת המידע הם מרצוני ועל אחריותי.
-    </p>
+    <label className="flex items-start gap-3 text-right text-sm">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--gold)]"
+      />
+      <span>
+        אני בן/בת 18 ומעלה, קראתי ואני מסכים/ה ל
+        <Link to="/terms" target="_blank" className="text-gold underline underline-offset-4">תנאי השימוש</Link>
+        {" "}ול
+        <Link to="/privacy" target="_blank" className="text-gold underline underline-offset-4">מדיניות הפרטיות</Link>
+        . אני משתתף/ת מרצוני, ומבין/ה שהשימוש במשחק ומסירת המידע הם <strong>על אחריותי המלאה והבלעדית</strong>, כולל הסיכון לדליפת מידע.
+      </span>
+    </label>
   );
 }
 

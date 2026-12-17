@@ -8,7 +8,7 @@ import { FREE_COUNT, QUESTIONS, ROUNDS } from "@/lib/questions";
 import { PRICE_ILS } from "@/lib/grow";
 import { PILOT } from "@/lib/pilot";
 import { MyGames } from "@/components/my-games";
-import { ConsentNote, LegalLinks } from "@/components/legal-page";
+import { ConsentCheck, LegalLinks } from "@/components/legal-page";
 import { keyFor, newKey, saveKey } from "@/lib/e2e";
 
 
@@ -61,6 +61,7 @@ function Home({ startAtNames = false, me, from }: { startAtNames?: boolean; me?:
   }, [me]);
   const [nameB, setNameB] = useState("");
   const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const [err, setErr] = useState("");
   const create = useServerFn(createGame);
   const navigate = useNavigate();
@@ -146,10 +147,10 @@ function Home({ startAtNames = false, me, from }: { startAtNames?: boolean; me?:
               ? <>{QUESTIONS.length} שאלות לכל אחד מכם, ובסוף בדיקת התאמה לשניכם. בתקופת הפיילוט המשחק כולו בחינם.</>
               : <>מתחילים בחינם: {FREE_COUNT} שאלות ראשונות לשניכם, בדיקת התאמה וסיכום. אם יש עניין, ממשיכים לשאלות המעמיקות ב־{PRICE_ILS} ש״ח.</>}
           </p>
-          <GoldButton onClick={start} disabled={busy}>
+          <ConsentCheck checked={agreed} onChange={setAgreed} />
+          <GoldButton onClick={start} disabled={busy || !agreed}>
             {busy ? "פותחים…" : PILOT ? "מתחילים" : "מתחילים בחינם"}
           </GoldButton>
-          <ConsentNote />
         </div>
 
         {err && <p className="text-center text-sm text-destructive">{err}</p>}

@@ -10,7 +10,7 @@ import { GROW_PAYMENT_LINK, PRICE_ILS } from "@/lib/grow";
 import { PILOT } from "@/lib/pilot";
 import { savePendingGame } from "@/lib/pending-game";
 import { matchPct, myGames, rememberGame } from "@/lib/history";
-import { ConsentNote, LegalLinks } from "@/components/legal-page";
+import { ConsentCheck, LegalLinks } from "@/components/legal-page";
 import { MyGames } from "@/components/my-games";
 import { cleanEmail, looksLikeEmail } from "@/lib/email";
 import type { PersonalSummary } from "@/lib/summary";
@@ -422,6 +422,7 @@ function Questionnaire({ gameId, token, state, set, onDone }: { gameId: string; 
   const [shareHealth, setShareHealth] = useState(false);
   const [top, setTop] = useState<number[]>([]);
   const [step, setStep] = useState(0);
+  const [agreed, setAgreed] = useState(false);
   const [pre, setPre] = useState<"invite" | "welcome" | "unlocked" | null>(
     state.stage === "full" && state.playedTrial ? "unlocked" : state.role === "a" ? "invite" : "welcome",
   );
@@ -496,8 +497,8 @@ function Questionnaire({ gameId, token, state, set, onDone }: { gameId: string; 
           <p className="text-center font-display text-2xl">
             {state.myName}, <span className="text-gold">{state.otherName}</span> הזמין/ה אותך לשחק
           </p>
-          <GoldButton onClick={() => setPre(null)}>מתחילים</GoldButton>
-          <ConsentNote />
+          <ConsentCheck checked={agreed} onChange={setAgreed} />
+          <GoldButton disabled={!agreed} onClick={() => setPre(null)}>מתחילים</GoldButton>
         </div>
       </Shell>
     );
