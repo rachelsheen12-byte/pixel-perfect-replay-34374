@@ -8,7 +8,7 @@ import { FREE_COUNT, QUESTIONS, ROUNDS } from "@/lib/questions";
 import { PRICE_ILS } from "@/lib/grow";
 import { PILOT } from "@/lib/pilot";
 import { MyGames } from "@/components/my-games";
-import { LegalLinks } from "@/components/legal-page";
+import { ConsentNote, LegalLinks } from "@/components/legal-page";
 import { keyFor, newKey, saveKey } from "@/lib/e2e";
 
 
@@ -149,6 +149,7 @@ function Home({ startAtNames = false, me, from }: { startAtNames?: boolean; me?:
           <GoldButton onClick={start} disabled={busy}>
             {busy ? "פותחים…" : "מתחילים בחינם"}
           </GoldButton>
+          <ConsentNote />
         </div>
 
         {err && <p className="text-center text-sm text-destructive">{err}</p>}

@@ -27,6 +27,19 @@ export function Contact() {
 }
 
 /** Small links at the bottom of the main pages. */
+/** Shown under every "start" button: pressing it is the player's consent to the terms and privacy policy. */
+export function ConsentNote() {
+  return (
+    <p className="text-center text-xs text-muted-foreground">
+      בלחיצה על "מתחילים" אני מאשר/ת שאני בן/בת 18 ומעלה, שקראתי ואני מסכים/ה ל
+      <Link to="/terms" target="_blank" className="underline">תנאי השימוש</Link>
+      {" "}ול
+      <Link to="/privacy" target="_blank" className="underline">מדיניות הפרטיות</Link>
+      , ושאני מסכים/ה שהתשובות שלי, כולל תשובות בנושאים אישיים, יישמרו כמתואר בה.
+    </p>
+  );
+}
+
 export function LegalLinks() {
   return (
     <p className="mt-10 text-center text-xs text-muted-foreground">

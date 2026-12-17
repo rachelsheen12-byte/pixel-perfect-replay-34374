@@ -10,7 +10,7 @@ import { GROW_PAYMENT_LINK, PRICE_ILS } from "@/lib/grow";
 import { PILOT } from "@/lib/pilot";
 import { savePendingGame } from "@/lib/pending-game";
 import { matchPct, myGames, rememberGame } from "@/lib/history";
-import { LegalLinks } from "@/components/legal-page";
+import { ConsentNote, LegalLinks } from "@/components/legal-page";
 import { MyGames } from "@/components/my-games";
 import { cleanEmail, looksLikeEmail } from "@/lib/email";
 import type { PersonalSummary } from "@/lib/summary";
@@ -497,6 +497,7 @@ function Questionnaire({ gameId, token, state, set, onDone }: { gameId: string; 
             {state.myName}, <span className="text-gold">{state.otherName}</span> הזמין/ה אותך לשחק
           </p>
           <GoldButton onClick={() => setPre(null)}>מתחילים</GoldButton>
+          <ConsentNote />
         </div>
       </Shell>
     );
