@@ -35,7 +35,7 @@ export function ConsentNote() {
       <Link to="/terms" target="_blank" className="underline">תנאי השימוש</Link>
       {" "}ול
       <Link to="/privacy" target="_blank" className="underline">מדיניות הפרטיות</Link>
-      , ושאני מסכים/ה שהתשובות שלי, כולל תשובות בנושאים אישיים, יישמרו כמתואר בה.
+      , שאני מסכים/ה שהתשובות שלי, כולל תשובות בנושאים אישיים, יישמרו כמתואר בה, ושהשימוש במשחק ומסירת המידע הם מרצוני ועל אחריותי.
     </p>
   );
 }
