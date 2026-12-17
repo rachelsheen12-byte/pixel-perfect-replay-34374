@@ -111,8 +111,8 @@ export const V2_ROUNDS: Round[] = [
   },
 ];
 
-/** The current full game (v3): 25 questions in 5 chapters. */
-export const ROUNDS: Round[] = [
+/** The v3 full game: 25 questions in 5 chapters; kept so games started on it still open correctly. */
+export const V3_ROUNDS: Round[] = [
   {
     number: 1,
     title: "דייטים, זוגיות ואהבה",
@@ -170,6 +170,16 @@ export const ROUNDS: Round[] = [
     ],
   },
 ];
+
+/**
+ * The current full game (v4): v3 without religion (26) and politics (27). Why: the owner removed sensitive topics
+ * (religion, politics, health) from the game; health questions were already only in v2.
+ */
+export const ROUNDS: Round[] = V3_ROUNDS.map((r) =>
+  r.number === 5
+    ? { ...r, title: "בילויים והעדפות", questions: r.questions.filter((x) => x.id !== 26 && x.id !== 27) }
+    : r,
+);
 
 /** The 38-question set; kept so games started or finished on it still open correctly. */
 export const LEGACY_ROUNDS: Round[] = [
@@ -266,7 +276,7 @@ export const LEGACY_ROUNDS: Round[] = [
 ];
 
 export type QuestionSet = {
-  id: "v3" | "v2" | "legacy" | "trial" | "trial-old";
+  id: "v4" | "v3" | "v2" | "legacy" | "trial4" | "trial" | "trial-old";
   unit: string;
   rounds: Round[];
   questions: Question[];
@@ -280,7 +290,8 @@ const makeSet = (id: QuestionSet["id"], unit: string, rounds: Round[]): Question
   return { id, unit, rounds, questions, total: questions.length };
 };
 
-export const CURRENT_SET = makeSet("v3", "פרק", ROUNDS);
+export const CURRENT_SET = makeSet("v4", "פרק", ROUNDS);
+export const V3_SET = makeSet("v3", "פרק", V3_ROUNDS);
 export const V2_SET = makeSet("v2", "פרק", V2_ROUNDS);
 export const LEGACY_SET = makeSet("legacy", "סבב", LEGACY_ROUNDS);
 
@@ -300,22 +311,35 @@ const OLD_FREE_ROUNDS: Round[] = [
   },
 ];
 
-/** The free stage now: the five questions that matter most, taken from the full game. */
-const TRIAL_IDS = [2, 3, 15, 26, 18];
-const FREE_ROUNDS: Round[] = [
+/** The v3 free stage (included religion); kept so free games already played on it still open. */
+const V3_TRIAL_IDS = [2, 3, 15, 26, 18];
+const V3_FREE_ROUNDS: Round[] = [
   {
     number: 1,
     title: "חמש שאלות ראשונות",
     intro: "חמש שאלות על מה שהכי משנה: סוג הקשר, בלעדיות, ילדים, דת ועישון. בחרו את התשובה שהכי מתארת אתכם.",
+    questions: V3_TRIAL_IDS.map((id) => V3_ROUNDS.flatMap((r) => r.questions).find((x) => x.id === id)!),
+  },
+];
+
+/** The free stage now: five questions that matter most, taken from the full game, without religion or politics. */
+const TRIAL_IDS = [2, 3, 15, 18, 30];
+const FREE_ROUNDS: Round[] = [
+  {
+    number: 1,
+    title: "חמש שאלות ראשונות",
+    intro: "חמש שאלות על מה שהכי משנה: סוג הקשר, בלעדיות, ילדים, עישון ומרחק. בחרו את התשובה שהכי מתארת אתכם.",
     questions: TRIAL_IDS.map((id) => ROUNDS.flatMap((r) => r.questions).find((x) => x.id === id)!),
   },
 ];
 
 export const FREE_COUNT = FREE_ROUNDS.flatMap((r) => r.questions).length;
-export const TRIAL_SET: QuestionSet = { ...makeSet("trial", "פרק", FREE_ROUNDS), trial: true };
+export const TRIAL_SET: QuestionSet = { ...makeSet("trial4", "פרק", FREE_ROUNDS), trial: true };
+export const V3_TRIAL_SET: QuestionSet = { ...makeSet("trial", "פרק", V3_FREE_ROUNDS), trial: true };
 export const OLD_TRIAL_SET: QuestionSet = { ...makeSet("trial-old", "פרק", OLD_FREE_ROUNDS), trial: true };
 export const getSet = (id: QuestionSet["id"]) =>
-  id === "legacy" ? LEGACY_SET : id === "v2" ? V2_SET : id === "trial" ? TRIAL_SET : id === "trial-old" ? OLD_TRIAL_SET : CURRENT_SET;
+  id === "legacy" ? LEGACY_SET : id === "v2" ? V2_SET : id === "v3" ? V3_SET
+  : id === "trial4" ? TRIAL_SET : id === "trial" ? V3_TRIAL_SET : id === "trial-old" ? OLD_TRIAL_SET : CURRENT_SET;
 
 export const QUESTIONS: Question[] = CURRENT_SET.questions;
 export const TOTAL = QUESTIONS.length;

@@ -26,7 +26,7 @@ function ipTag(): string | null {
  * Old games keep a plain answer array (38-question set); later games store { v, answers, shareHealth }:
  * v 2 is the 30-question set, v 3 the current 25-question set.
  */
-type Stored = number[] | { v: 2 | 3; answers: Answer[]; shareHealth: boolean; top?: number[] } | null;
+type Stored = number[] | { v: 2 | 3 | 4; answers: Answer[]; shareHealth: boolean; top?: number[] } | null;
 
 const vOf = (x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? (x as { v?: number }).v : undefined);
 
@@ -34,15 +34,18 @@ const vOf = (x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? (
 function versionOf(...stored: unknown[]) {
   if (stored.some((x) => Array.isArray(x))) return "legacy" as const;
   if (stored.some((x) => vOf(x) === 2)) return "v2" as const;
-  return "v3" as const;
+  if (stored.some((x) => vOf(x) === 3)) return "v3" as const;
+  return "v4" as const;
 }
 
 /** The free-stage set: answers stored as v 2 were given on the first placeholder questions. */
 function trialVersionOf(...stored: unknown[]) {
-  return stored.some((x) => vOf(x) === 2) ? ("trial-old" as const) : ("trial" as const);
+  if (stored.some((x) => vOf(x) === 2)) return "trial-old" as const;
+  if (stored.some((x) => vOf(x) === 3)) return "trial" as const;
+  return "trial4" as const;
 }
 
-const STORE_V = { legacy: 3, v2: 2, v3: 3, trial: 3, "trial-old": 2 } as const;
+const STORE_V = { legacy: 3, v2: 2, v3: 3, v4: 4, trial: 3, "trial-old": 2, trial4: 4 } as const;
 
 /** The encrypted copy of a player's answers (see src/lib/e2e.ts); the server cannot read it. */
 const encOf = (x: unknown) =>
@@ -121,8 +124,8 @@ async function carriedAnswers(gameId: string, token: string) {
   const fullDone = isA ? g.done_a_at : g.done_b_at;
   const now = new Date().toISOString();
   return {
-    ...(vOf(trial) === 3 && (isA ? g.trial_a_at : g.trial_b_at) ? { trial_answers_a: trial, trial_a_at: now } : {}),
-    ...(vOf(full) === 3 && fullDone ? { answers_a: full } : {}),
+    ...(vOf(trial) === 4 && (isA ? g.trial_a_at : g.trial_b_at) ? { trial_answers_a: trial, trial_a_at: now } : {}),
+    ...(vOf(full) === 4 && fullDone ? { answers_a: full } : {}),
   };
 }
 
@@ -157,15 +160,15 @@ export const createTestGame = createServerFn({ method: "POST" })
     const full = data.full
       ? {
           paid: true, paid_at: now,
-          answers_a: { v: 3, answers: pickFrom(CURRENT_SET.questions), shareHealth: false, top: topIds() },
-          answers_b: { v: 3, answers: pickFrom(CURRENT_SET.questions), shareHealth: false, top: topIds() },
+          answers_a: { v: 4, answers: pickFrom(CURRENT_SET.questions), shareHealth: false, top: topIds() },
+          answers_b: { v: 4, answers: pickFrom(CURRENT_SET.questions), shareHealth: false, top: topIds() },
           done_a_at: now, done_b_at: now,
         }
       : {};
     const { error } = await supabaseAdmin.from("games").insert({
       id, name_a: "בדיקה א", name_b: "בדיקה ב", token_a, token_b: rid(24), paid: false,
-      trial_answers_a: { v: 3, answers: pick(), shareHealth: false, top: [] },
-      trial_answers_b: { v: 3, answers: pick(), shareHealth: false, top: [] },
+      trial_answers_a: { v: 4, answers: pick(), shareHealth: false, top: [] },
+      trial_answers_b: { v: 4, answers: pick(), shareHealth: false, top: [] },
       trial_a_at: now, trial_b_at: now,
       ...full,
     });

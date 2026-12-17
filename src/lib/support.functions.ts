@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { PRICE_ILS } from "@/lib/grow";
 import { PILOT } from "@/lib/pilot";
+import { TOTAL } from "@/lib/questions";
 
 const msg = z.object({ role: z.enum(["user", "assistant"]), content: z.string().trim().min(1).max(1500) });
 const gameRef = z.object({ gameId: z.string().max(40), token: z.string().max(60) }).optional();
@@ -11,7 +12,7 @@ const PILOT_NOTE = `חשוב מאוד: כרגע יש פיילוט ואין שו�
 
 const SYSTEM = `את/ה בוט שירות הלקוחות של "לפני הדייט" (המשחק של אלקסיס). עונים בעברית פשוטה, קצר וחם: עד 3 משפטים.
 ${PILOT ? PILOT_NOTE : ""}עובדות על המשחק:
-- שני אנשים עונים כל אחד בנפרד. 5 השאלות הראשונות בחינם, ורואים תוצאה ראשונה. המשחק המלא (25 שאלות) עולה ${PRICE_ILS} ש"ח.
+- שני אנשים עונים כל אחד בנפרד. 5 השאלות הראשונות בחינם, ורואים תוצאה ראשונה. המשחק המלא (${TOTAL} שאלות) עולה ${PRICE_ILS} ש"ח.
 - תשלום אחד פותח את המשחק המלא לשני השחקנים, באותם לינקים. מספיק שאחד ישלם.
 - התשלום דרך Grow. חשוב לכתוב באתר ובדף התשלום אותו מייל. אחרי התשלום חוזרים ללשונית של המשחק והמשחק המלא נפתח לבד תוך כמה שניות.
 - לכל שחקן לינק אישי משלו. את הלינק של המשחק אל תעבירו לאחרים.

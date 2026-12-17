@@ -54,11 +54,14 @@ describe("30-question games (v2)", () => {
   it("same education choices are common ground", () => expect(classify(byId(8), [2, 3], [3, 2])).toBe("common"));
 });
 
-describe("current 25-question game (v3)", () => {
-  it("has 25 questions in 5 chapters", () => {
-    expect(QUESTIONS.length).toBe(25);
+describe("current 23-question game (v4)", () => {
+  it("has 23 questions in 5 chapters", () => {
+    expect(QUESTIONS.length).toBe(23);
     expect(ROUNDS.length).toBe(5);
-    expect(new Set(QUESTIONS.map((q) => q.id)).size).toBe(25);
+    expect(new Set(QUESTIONS.map((q) => q.id)).size).toBe(23);
+  });
+  it("asks nothing about religion, politics or health", () => {
+    for (const s of [QUESTIONS, TRIAL_SET.questions]) expect(s.some((q) => [24, 25, 26, 27].includes(q.id))).toBe(false);
   });
   it("has no health questions any more", () => expect(QUESTIONS.some((q) => q.private)).toBe(false));
   it("every question is one tap (no multi-choice)", () => expect(QUESTIONS.some((q) => q.multi)).toBe(false));
