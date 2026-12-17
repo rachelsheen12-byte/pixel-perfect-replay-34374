@@ -172,14 +172,78 @@ export const V3_ROUNDS: Round[] = [
 ];
 
 /**
- * The current full game (v4): v3 without religion (26) and politics (27). Why: the owner removed sensitive topics
+ * The v4 full game (kept so games started on it still open): v3 without religion (26) and politics (27). Why: the owner removed sensitive topics
  * (religion, politics, health) from the game; health questions were already only in v2.
  */
-export const ROUNDS: Round[] = V3_ROUNDS.map((r) =>
+export const V4_ROUNDS: Round[] = V3_ROUNDS.map((r) =>
   r.number === 5
     ? { ...r, title: "בילויים והעדפות", questions: r.questions.filter((x) => x.id !== 26 && x.id !== 27) }
     : r,
 );
+
+/**
+ * The current full game (v5). None of the five free-stage questions repeat here, and nothing sensitive is asked
+ * (no religion, politics, health, sex life, drugs, alcohol or income). Why: the owner wanted the full game to go
+ * deeper on values, personality and how two people work as a couple, without any question that risks privacy.
+ */
+export const ROUNDS: Round[] = [
+  {
+    number: 1,
+    title: "זוגיות ותקשורת",
+    intro: "בחרו את התשובה שהכי מתארת אתכם. אין תשובות נכונות או לא נכונות. המטרה היא להכיר באמת, עוד לפני שנפגשים.",
+    questions: [
+      q(40, "כשמשהו מפריע לך בקשר, מה אתה עושה בדרך כלל?", "כשמשהו מפריע", ["אומר את זה מיד", "מחכה לרגע מתאים ואז מדבר", "בודק קודם אם זה חוזר על עצמו", "מתקשה לדבר על דברים כאלה"]),
+      q(41, "כשיש ויכוח, מה הכי מתאים לך?", "התנהלות בוויכוח", ["לדבר על זה מיד", "להירגע קודם ואז לדבר", "לקחת מרחק לכמה זמן", "תלוי במצב"], { values: [0, 1, 2, 1] }),
+      q(42, "כמה זמן לבד אתה צריך בתוך זוגיות?", "מרחב אישי", ["מעט, אני אוהב להיות ביחד", "קצת, במידה", "הרבה, חשוב לי זמן משלי", "משתנה מתקופה לתקופה"], { values: [0, 1, 2, 1] }),
+      q(43, "כמה פעמים בשבוע היית רוצה להיפגש כשקשר רק מתחיל?", "תדירות מפגשים", ["פעם בשבוע", "פעמיים בשבוע", "שלוש פעמים ומעלה", "אין לי העדפה"], { values: [0, 1, 2, 1] }),
+      q(44, "איך אתה הכי אוהב להראות אהבה?", "שפת אהבה", ["במילים ומחמאות", "במעשים ועזרה", "בזמן איכות ביחד", "במגע וחיבוקים", "במתנות קטנות והפתעות"], { nominal: true }),
+    ],
+  },
+  {
+    number: 2,
+    title: "ערכים",
+    questions: [
+      q(45, "מה הכי חשוב לך בחיים בתקופה הזו?", "מה הכי חשוב עכשיו", ["משפחה וזוגיות", "קריירה והתפתחות", "חופש והרפתקאות", "יציבות וביטחון", "חברים וקהילה"], { nominal: true }),
+      q(46, "כמה חשובה לך כנות, גם כשהיא לא נעימה?", "כנות", ["חשובה מאוד, תמיד עדיף לדעת", "חשובה, אבל עם רגישות וטקט", "לפעמים עדיף לא להגיד הכול"], { critical: true }),
+      q(47, "מה הגישה שלך לכסף?", "גישה לכסף", ["לחסוך ולתכנן קדימה", "איזון בין חיסכון להנאה", "ליהנות מהכסף עכשיו", "משתנה"], { values: [0, 1, 2, 1] }),
+      q(48, "כמה מקום המשפחה שלך תופסת בחיים שלך?", "קרבה למשפחה", ["מקום גדול, נפגשים הרבה", "חשובה, אבל עם גבולות", "פחות מרכזית בחיים שלי"]),
+      q(49, "בבית משותף, איך היית רוצה לחלק את המטלות?", "חלוקת מטלות", ["שווה בשווה", "כל אחד לפי מה שהוא אוהב", "לפי מי שיש לו יותר זמן", "עוד לא חשבתי על זה"], { nominal: true }),
+    ],
+  },
+  {
+    number: 3,
+    title: "אישיות",
+    questions: [
+      q(50, "אחרי שבוע עמוס, מה הכי ממלא אותך?", "איך נטענים", ["לצאת ולהיות עם אנשים", "שילוב של שניהם", "זמן שקט לבד או בבית"]),
+      q(51, "אתה יותר מתכנן או ספונטני?", "תכנון או ספונטניות", ["מתכנן הכול מראש", "קצת מזה וקצת מזה", "ספונטני לגמרי"]),
+      q(52, "איך אתה מגיב כשתוכנית משתנה ברגע האחרון?", "שינויים של הרגע האחרון", ["זורם בקלות", "מתאים את עצמי אחרי רגע", "קשה לי, אני מעדיף שהכול יהיה סגור"]),
+      q(53, "כשאתה מקבל החלטה חשובה, על מה אתה סומך יותר?", "קבלת החלטות", ["היגיון ושיקולים", "תחושת בטן", "התייעצות עם אנשים קרובים"], { nominal: true }),
+      q(54, "כמה סדר וניקיון חשובים לך בבית?", "סדר וניקיון", ["חשובים מאוד", "חשובים, אבל בלי להגזים", "לא מפריע לי קצת בלגן", "לא חשוב לי בכלל"]),
+    ],
+  },
+  {
+    number: 4,
+    title: "אורח חיים",
+    questions: [
+      q(5, "באילו שעות אתה עובד בדרך כלל?", "שעות עבודה", ["בעיקר בשעות היום", "בעיקר בשעות הלילה", "במשמרות משתנות", "שעות גמישות ללא סדר יום קבוע", "אינני עובד כרגע"], { nominal: true }),
+      q(16, "האם אתה עושה ספורט?", "ספורט", ["כמעט כל יום", "3–4 פעמים בשבוע", "פעם או פעמיים בשבוע", "לעיתים רחוקות", "בכלל לא"]),
+      q(21, "האם אתה אוהב לבשל?", "בישול", YES_NO, { nominal: true }),
+      q(22, "האם יש לך תחביב קבוע?", "תחביב קבוע", YES_NO, { nominal: true }),
+      q(29, "איך אתה הכי אוהב לבלות?", "סגנון בילוי", ["מסיבות ומועדונים", "מסעדות ובתי קפה", "טבע וטיולים", "ערב רגוע בבית"], { nominal: true }),
+    ],
+  },
+  {
+    number: 5,
+    title: "משפחה ועתיד",
+    questions: [
+      q(14, "האם יש לך ילדים?", "ילדים קיימים", ["אין לי ילדים", "כן, ילד אחד", "כן, שני ילדים", "כן, שלושה ילדים או יותר"]),
+      q(28, "מה היחס שלך לחיות מחמד?", "חיות מחמד", ["יש לי חיית מחמד", "אין לי, אבל אוהב חיות", "מעדיף בלי חיות בבית", "לא מסתדר עם חיות בבית"], { values: [0, 1, 2, 3] }),
+      q(55, "איפה היית רוצה לגור בעוד כמה שנים?", "איפה לגור", ["בעיר גדולה", "ביישוב שקט", "קרוב למשפחה", "בחו״ל", "לא משנה לי"], { nominal: true }),
+      q(12, "זכית ב־10 מיליון ₪ בלוטו. מה תעשה קודם?", "זכייה בלוטו", ["אקנה בית", "אשקיע את הכסף", "אעזוב את העבודה ואטייל בעולם", "אעזור למשפחה ולחברים", "אפתח עסק או אגשים חלום", "אשלב כמה מהאפשרויות"], { nominal: true }),
+      q(56, "איך נראה סוף שבוע מושלם בעיניך?", "סוף שבוע מושלם", ["טיול או חוויה חדשה", "זמן עם משפחה וחברים", "מנוחה בבית", "קצת מכל דבר"], { nominal: true }),
+    ],
+  },
+];
 
 /** The 38-question set; kept so games started or finished on it still open correctly. */
 export const LEGACY_ROUNDS: Round[] = [
@@ -276,7 +340,7 @@ export const LEGACY_ROUNDS: Round[] = [
 ];
 
 export type QuestionSet = {
-  id: "v4" | "v3" | "v2" | "legacy" | "trial4" | "trial" | "trial-old";
+  id: "v5" | "v4" | "v3" | "v2" | "legacy" | "trial5" | "trial4" | "trial" | "trial-old";
   unit: string;
   rounds: Round[];
   questions: Question[];
@@ -290,7 +354,8 @@ const makeSet = (id: QuestionSet["id"], unit: string, rounds: Round[]): Question
   return { id, unit, rounds, questions, total: questions.length };
 };
 
-export const CURRENT_SET = makeSet("v4", "פרק", ROUNDS);
+export const CURRENT_SET = makeSet("v5", "פרק", ROUNDS);
+export const V4_SET = makeSet("v4", "פרק", V4_ROUNDS);
 export const V3_SET = makeSet("v3", "פרק", V3_ROUNDS);
 export const V2_SET = makeSet("v2", "פרק", V2_ROUNDS);
 export const LEGACY_SET = makeSet("legacy", "סבב", LEGACY_ROUNDS);
@@ -322,24 +387,44 @@ const V3_FREE_ROUNDS: Round[] = [
   },
 ];
 
-/** The free stage now: five questions that matter most, taken from the full game, without religion or politics. */
-const TRIAL_IDS = [2, 3, 15, 18, 30];
-const FREE_ROUNDS: Round[] = [
+/** The v4 free stage; kept so free games already played on it still open. */
+const V4_TRIAL_IDS = [2, 3, 15, 18, 30];
+const V4_FREE_ROUNDS: Round[] = [
   {
     number: 1,
     title: "חמש שאלות ראשונות",
     intro: "חמש שאלות על מה שהכי משנה: סוג הקשר, בלעדיות, ילדים, עישון ומרחק. בחרו את התשובה שהכי מתארת אתכם.",
-    questions: TRIAL_IDS.map((id) => ROUNDS.flatMap((r) => r.questions).find((x) => x.id === id)!),
+    questions: V4_TRIAL_IDS.map((id) => V4_ROUNDS.flatMap((r) => r.questions).find((x) => x.id === id)!),
+  },
+];
+
+/**
+ * The free stage now: five questions that matter most. None of them appear again in the full game (v5),
+ * and none is sensitive. Why: the owner wanted the full game to bring only new questions.
+ */
+const FREE_ROUNDS: Round[] = [
+  {
+    number: 1,
+    title: "חמש שאלות ראשונות",
+    intro: "חמש שאלות על מה שהכי משנה: סוג הקשר, ילדים, עישון, מרחק ומי משלם. בחרו את התשובה שהכי מתארת אתכם.",
+    questions: [
+      q(2, "איזה קשר אתה מחפש כרגע?", "סוג הקשר", ["זוגיות רצינית עם כוונה לחיים משותפים", "זוגיות רצינית, אבל בלי לחץ", "קשר קליל ולא מחייב", "חברות ובילויים, ונראה לאן זה מתקדם", "עדיין לא החלטתי"], { values: [0, 1, 3, 2, 1.5], critical: true }),
+      q(15, "האם אתה רוצה ילדים בעתיד?", "ילדים בעתיד", ["כן, בהחלט", "אולי, תלוי בבת הזוג ובנסיבות", "לא, אינני רוצה ילדים", "כבר יש לי ילדים ואינני רוצה נוספים", "עדיין לא החלטתי"], { values: [0, 1.5, 3, 3, 1.5], critical: true }),
+      q(18, "האם אתה מעשן?", "עישון", ["לא, מעולם לא עישנתי", "לא, הפסקתי לעשן", "כן, מדי פעם", "כן, באופן קבוע"], { values: [0, 0, 2, 3], critical: true }),
+      q(30, "כמה רחוק אתה מוכן לנסוע בשביל קשר?", "מרחק", ["רק קרוב אליי, באותה עיר", "עד שעה נסיעה", "לכל מקום בארץ", "גם מעבר לים"]),
+      q(1, "מי לדעתך צריך לשלם בדייט הראשון?", "מי משלם בדייט הראשון", ["הגבר משלם", "האישה משלמת", "חצי־חצי", "מי שהזמין משלם", "מחליטים יחד"], { nominal: true }),
+    ],
   },
 ];
 
 export const FREE_COUNT = FREE_ROUNDS.flatMap((r) => r.questions).length;
-export const TRIAL_SET: QuestionSet = { ...makeSet("trial4", "פרק", FREE_ROUNDS), trial: true };
+export const TRIAL_SET: QuestionSet = { ...makeSet("trial5", "פרק", FREE_ROUNDS), trial: true };
+export const V4_TRIAL_SET: QuestionSet = { ...makeSet("trial4", "פרק", V4_FREE_ROUNDS), trial: true };
 export const V3_TRIAL_SET: QuestionSet = { ...makeSet("trial", "פרק", V3_FREE_ROUNDS), trial: true };
 export const OLD_TRIAL_SET: QuestionSet = { ...makeSet("trial-old", "פרק", OLD_FREE_ROUNDS), trial: true };
 export const getSet = (id: QuestionSet["id"]) =>
-  id === "legacy" ? LEGACY_SET : id === "v2" ? V2_SET : id === "v3" ? V3_SET
-  : id === "trial4" ? TRIAL_SET : id === "trial" ? V3_TRIAL_SET : id === "trial-old" ? OLD_TRIAL_SET : CURRENT_SET;
+  id === "legacy" ? LEGACY_SET : id === "v2" ? V2_SET : id === "v3" ? V3_SET : id === "v4" ? V4_SET
+  : id === "trial5" ? TRIAL_SET : id === "trial4" ? V4_TRIAL_SET : id === "trial" ? V3_TRIAL_SET : id === "trial-old" ? OLD_TRIAL_SET : CURRENT_SET;
 
 export const QUESTIONS: Question[] = CURRENT_SET.questions;
 export const TOTAL = QUESTIONS.length;
