@@ -243,6 +243,8 @@ export const getGameState = createServerFn({ method: "POST" })
 export const startCheckout = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => access.extend({ email: z.string().max(200), marketing: z.boolean().optional() }).parse(d))
   .handler(async ({ data }) => {
+    const { PILOT } = await import("@/lib/pilot");
+    if (PILOT) return { error: "כרגע זה פיילוט ואין תשלום. הכניסו את קוד הפיילוט כדי להמשיך." };
     const { g, role, supabaseAdmin } = await load(data.gameId, data.token);
     if (g.paid) return { error: null };
     const email = cleanEmail(data.email);

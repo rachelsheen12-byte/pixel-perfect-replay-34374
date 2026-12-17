@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Contact, LegalPage } from "@/components/legal-page";
 import { PRICE_ILS } from "@/lib/grow";
+import { PILOT } from "@/lib/pilot";
 
 export const Route = createFileRoute("/privacy")({
   head: () => ({ meta: [{ title: "מדיניות פרטיות · לפני הדייט" }] }),
@@ -23,10 +24,14 @@ export const Route = createFileRoute("/privacy")({
       </ul>
 
       <h2>תשלום</h2>
-      <p>
-        התשלום ({PRICE_ILS} ש״ח למשחק מלא) מתבצע בדף התשלום של חברת Grow (משולם). פרטי האשראי מוקלדים אצל Grow בלבד, ואנחנו לא רואים ולא שומרים אותם.
-        מ־Grow אנחנו מקבלים רק אישור שהתשלום עבר, סכום, מספר עסקה ופרטי קשר שהוזנו בתשלום.
-      </p>
+      {PILOT ? (
+        <p>בתקופת הפיילוט אין תשלום, ולא נאספים פרטי תשלום.</p>
+      ) : (
+        <p>
+          התשלום ({PRICE_ILS} ש״ח למשחק מלא) מתבצע בדף התשלום של חברת Grow (משולם). פרטי האשראי מוקלדים אצל Grow בלבד, ואנחנו לא רואים ולא שומרים אותם.
+          מ־Grow אנחנו מקבלים רק אישור שהתשלום עבר, סכום, מספר עסקה ופרטי קשר שהוזנו בתשלום.
+        </p>
+      )}
 
       <h2>מי רואה את התשובות</h2>
       <ul>

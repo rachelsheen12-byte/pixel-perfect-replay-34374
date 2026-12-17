@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Contact, LegalPage } from "@/components/legal-page";
 import { PRICE_ILS } from "@/lib/grow";
+import { PILOT } from "@/lib/pilot";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({ meta: [{ title: "תנאי שימוש · לפני הדייט" }] }),
@@ -11,7 +12,9 @@ export const Route = createFileRoute("/terms")({
       <h2>מה המשחק</h2>
       <p>
         שני אנשים עונים כל אחד בנפרד על שאלות, ובסוף רואים יחד במה הם מתאימים, על מה כדאי לדבר ובמה יש פער.
-        חמש השאלות הראשונות בחינם. המשחק המלא עולה {PRICE_ILS} ש״ח, ותשלום אחד פותח אותו לשני השחקנים.
+        {PILOT
+          ? "בתקופת הפיילוט המשחק כולו ללא תשלום. המשחק המלא נפתח לשני השחקנים עם קוד הפיילוט."
+          : <>חמש השאלות הראשונות בחינם. המשחק המלא עולה {PRICE_ILS} ש״ח, ותשלום אחד פותח אותו לשני השחקנים.</>}
       </p>
 
       <h2>שימוש מרצון ועל אחריותכם בלבד</h2>

@@ -6,6 +6,7 @@ import { Brand, GoldButton, Shell } from "@/components/alexis";
 import { createGame, createTestGame } from "@/lib/game.functions";
 import { FREE_COUNT, QUESTIONS, ROUNDS } from "@/lib/questions";
 import { PRICE_ILS } from "@/lib/grow";
+import { PILOT } from "@/lib/pilot";
 import { MyGames } from "@/components/my-games";
 import { LegalLinks } from "@/components/legal-page";
 import { keyFor, newKey, saveKey } from "@/lib/e2e";
@@ -141,7 +142,9 @@ function Home({ startAtNames = false, me, from }: { startAtNames?: boolean; me?:
 
         <div className="glass space-y-3 rounded-2xl p-5 text-center">
           <p className="text-muted-foreground">
-            מתחילים בחינם: {FREE_COUNT} שאלות ראשונות לשניכם, בדיקת התאמה וסיכום. אם יש עניין, ממשיכים לשאלות המעמיקות ב־{PRICE_ILS} ש״ח.
+            {PILOT
+              ? <>מתחילים: {FREE_COUNT} שאלות ראשונות לשניכם, בדיקת התאמה וסיכום. אם יש עניין, ממשיכים לשאלות המעמיקות עם קוד הפיילוט.</>
+              : <>מתחילים בחינם: {FREE_COUNT} שאלות ראשונות לשניכם, בדיקת התאמה וסיכום. אם יש עניין, ממשיכים לשאלות המעמיקות ב־{PRICE_ILS} ש״ח.</>}
           </p>
           <GoldButton onClick={start} disabled={busy}>
             {busy ? "פותחים…" : "מתחילים בחינם"}

@@ -7,6 +7,7 @@ import { z } from "zod";
 import { Brand, GhostButton, GoldButton, Shell } from "@/components/alexis";
 import { findPaidGame, openAfterReturn, getGameState, getUsageCount, redeemCode, sendFeedback, startCheckout, submitAnswers } from "@/lib/game.functions";
 import { GROW_PAYMENT_LINK, PRICE_ILS } from "@/lib/grow";
+import { PILOT } from "@/lib/pilot";
 import { savePendingGame } from "@/lib/pending-game";
 import { matchPct, myGames, rememberGame } from "@/lib/history";
 import { LegalLinks } from "@/components/legal-page";
@@ -1002,6 +1003,31 @@ function UpgradeCard({ gameId, token, other, pending, otherPaying, question }: {
     }
     setBusy(false);
   };
+
+  if (PILOT)
+    return (
+      <section className="glass animate-rise mt-10 space-y-4 rounded-2xl border border-gold/40 p-6 text-center">
+        <h2 className="font-display text-3xl">{question ?? `לשלוח ל${other} את המשחק המלא?`}</h2>
+        <p className="text-muted-foreground">
+          השאלות המעמיקות: זוגיות, כסף, ילדים, אורח חיים ועוד. הכניסו את קוד הפיילוט כדי לפתוח את המשחק המלא לך ול{other}, באותו לינק ששלחת.
+        </p>
+        <div className="flex gap-2">
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            inputMode="numeric"
+            maxLength={20}
+            placeholder="קוד פיילוט"
+            aria-label="קוד פיילוט"
+            className="glass min-w-0 flex-1 rounded-xl px-4 py-3 text-center tracking-widest text-foreground outline-none focus:ring-2 focus:ring-ring"
+          />
+          <GhostButton disabled={busy || !code.trim()} onClick={useCode} className="w-auto px-5">
+            אישור
+          </GhostButton>
+        </div>
+        {err && <p className="text-sm text-destructive">{err}</p>}
+      </section>
+    );
 
   if (otherPaying && !payAnyway)
     return (
