@@ -260,7 +260,7 @@ function Admin() {
             {stats.feedback.map((f, i) => (
               <li key={i} className="py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <span className="font-bold">{f.name} <span className="font-normal text-muted-foreground">(שיחק/ה עם {f.other})</span></span>
+                  <span className="font-bold">משתתף/ת אנונימי/ת</span>
                   <span className="whitespace-nowrap"><span className="text-gold">{stars(f.stars)}</span> · {fmtDate(f.at)}</span>
                 </div>
                 {f.text && <p className="mt-1 whitespace-pre-wrap">{f.text}</p>}

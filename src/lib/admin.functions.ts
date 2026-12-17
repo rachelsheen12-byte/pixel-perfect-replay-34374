@@ -60,7 +60,8 @@ export const getAdminStats = createServerFn({ method: "POST" })
         [g.feedback_a as Fb, g.name_a, g.name_b],
         [g.feedback_b as Fb, g.name_b, g.name_a],
       ] as const) {
-        if (fb?.stars) feedback.push({ name, other, stars: fb.stars, text: fb.text || null, at: fb.at || g.created_at });
+        // Feedback is shown anonymously: no names reach the admin page with it (owner's privacy request).
+        if (fb?.stars) feedback.push({ name: "", other: "", stars: fb.stars, text: fb.text || null, at: fb.at || g.created_at });
       }
     }
     feedback.sort((x, y) => y.at.localeCompare(x.at));

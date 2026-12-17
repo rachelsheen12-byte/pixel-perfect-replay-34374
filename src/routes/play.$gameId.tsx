@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bell, ChevronRight, Copy, Share2, Sparkles } from "lucide-react";
 import { z } from "zod";
 import { Brand, GhostButton, GoldButton, Shell } from "@/components/alexis";
-import { findPaidGame, openAfterReturn, getGameState, getUsageCount, redeemCode, sendFeedback, startCheckout, submitAnswers } from "@/lib/game.functions";
+import { findPaidGame, markSeen, openAfterReturn, getGameState, getUsageCount, redeemCode, sendFeedback, startCheckout, submitAnswers } from "@/lib/game.functions";
 import { GROW_PAYMENT_LINK, PRICE_ILS } from "@/lib/grow";
 import { PILOT } from "@/lib/pilot";
 import { savePendingGame } from "@/lib/pending-game";
@@ -95,11 +95,12 @@ function Play() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const shownRef = useRef<GameState | null>(null);
   const otherDoneNotice = useOtherDoneNotice(`${gameId}:${query.data?.stage ?? ""}`, query.data);
   // Every game opened on this device goes into "המשחקים שלי" on the start screen.
   const d = query.data;
   useEffect(() => {
-    if (d && token) {
+    if (d && token && !d.wiped) {
       rememberGame({ id: gameId, token, me: d.myName, other: d.otherName, trial: !d.paid });
       // Someone who joined by invitation also gets their name remembered, for their own next game.
       try {
@@ -125,8 +126,22 @@ function Play() {
       </Shell>
     );
 
-  const s = query.data;
+  // Results already on screen stay there for this visit even after the game is wiped (the other player saw them too).
+  if (query.data.results) shownRef.current = query.data;
+  const s = query.data.wiped && shownRef.current ? shownRef.current : query.data;
   const set = getSet(s.version);
+  if (s.wiped)
+    return (
+      <Shell className="justify-center text-center">
+        <Brand />
+        <div className="animate-rise space-y-5">
+          <h1 className="font-display text-3xl">התוצאות נמחקו</h1>
+          <p className="text-lg">כדי לשמור על הפרטיות שלכם, ברגע ששניכם ראיתם את התוצאות, השמות והתשובות נמחקו לגמרי.</p>
+          <a href="/" className="block text-gold underline underline-offset-4">למשחק חדש</a>
+        </div>
+        <QuietFeedback gameId={gameId} token={token} sent={s.feedbackSent} />
+      </Shell>
+    );
   if (s.locked)
     return (
       <Shell className="justify-center text-center">
@@ -754,6 +769,22 @@ function Results({
   token: string;
 }) {
   const items = useMemo(() => compare(mine, theirs, set), [mine, theirs, set]);
+  // Full results on screen: tell the server; once both players have seen them, the game is wiped.
+  const seen = useServerFn(markSeen);
+  useEffect(() => {
+    if (set.trial) return;
+    seen({ data: { gameId, token } })
+      .then((r) => {
+        if (!r.wiped) return;
+        // Nothing of this game is kept on this device either, apart from the "my games" line.
+        try {
+          for (const k of Object.keys(localStorage)) if (k.startsWith(`alexis:mine:${gameId}:`)) localStorage.removeItem(k);
+        } catch {
+          /* storage blocked */
+        }
+      })
+      .catch(() => {});
+  }, [gameId, token, set.trial, seen]);
   const legacy = set.id === "legacy";
   // The 38-question set ended with "do we want to meet?"; the current set has no such question.
   const end = legacy && mine.length >= 30 && theirs.length >= 30 ? ending(mine[29] as number, theirs[29] as number) : null;
@@ -778,6 +809,11 @@ function Results({
   return (
     <Shell>
       <Brand />
+      {!set.trial && (
+        <p className="mb-4 rounded-xl bg-gold/10 p-3 text-center text-sm">
+          לשמירה על הפרטיות שלכם, ברגע ששניכם תראו את התוצאות, הן יימחקו לגמרי ולא יהיה אפשר לחזור אליהן. רוצים לזכור? צלמו מסך.
+        </p>
+      )}
       <section className="glass animate-rise relative mb-6 overflow-hidden rounded-2xl p-6 text-center">
         {perfect && <Confetti />}
         <div className="relative">
@@ -940,7 +976,7 @@ function FeedbackCard({ gameId, token, sent }: { gameId: string; token: string; 
         ))}
       </div>
       <textarea value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} rows={3}
-        placeholder="מה אהבת? מה כדאי לשפר? (לא חובה)"
+        placeholder="מה אהבת? מה כדאי לשפר? (לא חובה, ובלי שמות או פרטים מזהים)"
         className="glass w-full rounded-xl px-4 py-3 text-foreground outline-none focus:ring-2 focus:ring-ring" />
       {err && <p className="text-sm text-destructive">{err}</p>}
       <GoldButton disabled={!stars || busy} onClick={async () => {

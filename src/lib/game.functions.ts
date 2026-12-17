@@ -55,6 +55,15 @@ const STORE_V = { legacy: 3, v2: 2, v3: 3, v4: 4, v5: 5, v6: 6, trial: 3, "trial
 const encOf = (x: unknown) =>
   x && typeof x === "object" && !Array.isArray(x) && typeof (x as { e?: unknown }).e === "string" ? (x as { e: string }).e : null;
 
+/**
+ * "Seen" markers: once a player's results are shown, summary_a/summary_b (the old AI-summary cache, no longer shown)
+ * hold { seen: time }. When both players have seen the full game's results, the game is wiped (see wipeGame).
+ */
+const seenOf = (x: unknown) => !!x && typeof x === "object" && !Array.isArray(x) && typeof (x as { seen?: unknown }).seen === "string";
+
+/** Wiped: both players saw the full results, so names and answers were deleted. Only the feedback and dates remain. */
+const wipedOf = (g: { paid: boolean | null; summary_a: unknown; summary_b: unknown }) => !!g.paid && seenOf(g.summary_a) && seenOf(g.summary_b);
+
 function unpack(x: unknown) {
   const s = x as Stored;
   if (Array.isArray(s)) return { answers: s as Answer[], shareHealth: true, top: [] as number[] };
@@ -212,7 +221,14 @@ export const getGameState = createServerFn({ method: "POST" })
     const theirs = unpack(theirsRaw);
     const bothDone = myDone && otherDone;
     const all = [g.trial_answers_a, g.trial_answers_b, g.answers_a, g.answers_b];
+    if (wipedOf(g))
+      return {
+        role, paid, stage, version, wiped: true as const, checkoutPending: false, paying: false, otherPaying: false,
+        myName: "", otherName: "", inviteToken: null, myDone: true, otherDone: true, playedTrial: true,
+        feedbackSent: !!(isA ? g.feedback_a : g.feedback_b), encrypted: false, results: null,
+      };
     return {
+      wiped: false as const,
       role,
       paid,
       stage,
@@ -296,6 +312,8 @@ export const getPersonalSummary = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => access.extend({ refresh: z.boolean().optional() }).parse(d))
   .handler(async ({ data }): Promise<{ summary: PersonalSummary | null; error: string | null }> => {
     const { g, role, supabaseAdmin } = await load(data.gameId, data.token);
+    // A seen marker lives in summary_a/b; never overwrite it, and a wiped game has no answers left.
+    if (seenOf(g.summary_a) || seenOf(g.summary_b)) return { summary: null, error: "התוצאות כבר נמחקו." };
     // Free stage: summary of the short first stage. After payment: of the full game (the free one is cleared then).
     const trial = !g.paid;
     const ready = trial ? !!g.trial_a_at && !!g.trial_b_at : !!g.done_a_at && !!g.done_b_at;
@@ -392,6 +410,37 @@ export const submitAnswers = createServerFn({ method: "POST" })
     if (error) throw new Error("השליחה נכשלה");
     return { ok: true };
   });
+
+/**
+ * Called when a player's full-game results are on screen. When both players have seen them, everything personal in the
+ * game is deleted at once: names, answers, payment email and network tag. The feedback, dates and links stay, so a
+ * player can still rate the game. Why: the owner wanted nothing kept once the results were seen (privacy, pilot).
+ */
+export const markSeen = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => access.parse(d))
+  .handler(async ({ data }) => {
+    const { g, role, supabaseAdmin } = await load(data.gameId, data.token);
+    if (!g.paid || !g.done_a_at || !g.done_b_at || wipedOf(g)) return { wiped: wipedOf(g) };
+    const col = role === "a" ? "summary_a" : "summary_b";
+    if (!seenOf(g[col])) await supabaseAdmin.from("games").update({ [col]: { seen: new Date().toISOString() } } as never).eq("id", g.id);
+    const { data: now } = await supabaseAdmin.from("games").select("paid,summary_a,summary_b").eq("id", g.id).maybeSingle();
+    if (!now || !wipedOf(now)) return { wiped: false };
+    await wipeGame(g.id);
+    return { wiped: true };
+  });
+
+async function wipeGame(id: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { error } = await supabaseAdmin
+    .from("games")
+    .update({
+      name_a: "נמחק", name_b: "נמחק",
+      trial_answers_a: null, trial_answers_b: null, answers_a: null, answers_b: null,
+      buyer_email: null, buyer_phone: null,
+    })
+    .eq("id", id);
+  if (error) console.error("[wipeGame] failed", id, error);
+}
 
 /** How many games have been played (both sides finished). */
 export const getUsageCount = createServerFn({ method: "GET" }).handler(async () => {
