@@ -143,11 +143,11 @@ function Home({ startAtNames = false, me, from }: { startAtNames?: boolean; me?:
         <div className="glass space-y-3 rounded-2xl p-5 text-center">
           <p className="text-muted-foreground">
             {PILOT
-              ? <>מתחילים: {FREE_COUNT} שאלות ראשונות לשניכם, בדיקת התאמה וסיכום. אם יש עניין, ממשיכים לשאלות המעמיקות עם קוד הפיילוט.</>
+              ? <>{QUESTIONS.length} שאלות לכל אחד מכם, ובסוף בדיקת התאמה לשניכם. בתקופת הפיילוט המשחק כולו בחינם.</>
               : <>מתחילים בחינם: {FREE_COUNT} שאלות ראשונות לשניכם, בדיקת התאמה וסיכום. אם יש עניין, ממשיכים לשאלות המעמיקות ב־{PRICE_ILS} ש״ח.</>}
           </p>
           <GoldButton onClick={start} disabled={busy}>
-            {busy ? "פותחים…" : "מתחילים בחינם"}
+            {busy ? "פותחים…" : PILOT ? "מתחילים" : "מתחילים בחינם"}
           </GoldButton>
           <ConsentNote />
         </div>

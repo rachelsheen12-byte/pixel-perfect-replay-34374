@@ -1,3 +1,5 @@
+import { PILOT } from "@/lib/pilot";
+
 export type Question = {
   id: number;
   text: string;
@@ -186,7 +188,7 @@ export const V4_ROUNDS: Round[] = V3_ROUNDS.map((r) =>
  * (no religion, politics, health, sex life, drugs, alcohol or income). Why: the owner wanted the full game to go
  * deeper on values, personality and how two people work as a couple, without any question that risks privacy.
  */
-export const ROUNDS: Round[] = [
+export const FULL_ROUNDS: Round[] = [
   {
     number: 1,
     title: "זוגיות ותקשורת",
@@ -340,7 +342,7 @@ export const LEGACY_ROUNDS: Round[] = [
 ];
 
 export type QuestionSet = {
-  id: "v5" | "v4" | "v3" | "v2" | "legacy" | "trial5" | "trial4" | "trial" | "trial-old";
+  id: "v6" | "v5" | "v4" | "v3" | "v2" | "legacy" | "trial5" | "trial4" | "trial" | "trial-old";
   unit: string;
   rounds: Round[];
   questions: Question[];
@@ -354,7 +356,8 @@ const makeSet = (id: QuestionSet["id"], unit: string, rounds: Round[]): Question
   return { id, unit, rounds, questions, total: questions.length };
 };
 
-export const CURRENT_SET = makeSet("v5", "פרק", ROUNDS);
+/** The paid full game (v5): 25 questions, used once the free stage is back. */
+export const FULL_SET = makeSet("v5", "פרק", FULL_ROUNDS);
 export const V4_SET = makeSet("v4", "פרק", V4_ROUNDS);
 export const V3_SET = makeSet("v3", "פרק", V3_ROUNDS);
 export const V2_SET = makeSet("v2", "פרק", V2_ROUNDS);
@@ -419,11 +422,25 @@ const FREE_ROUNDS: Round[] = [
 
 export const FREE_COUNT = FREE_ROUNDS.flatMap((r) => r.questions).length;
 export const TRIAL_SET: QuestionSet = { ...makeSet("trial5", "פרק", FREE_ROUNDS), trial: true };
+
+/**
+ * The pilot game (v6): no free stage, one game of 30 questions: the five free questions as the first chapter,
+ * then the 25 of the full game. Why: during the free pilot the owner wanted all questions in one go.
+ */
+const PILOT_ROUNDS: Round[] = [
+  { ...FREE_ROUNDS[0]!, title: "מה הכי משנה", intro: "בחרו את התשובה שהכי מתארת אתכם. אין תשובות נכונות או לא נכונות. המטרה היא להכיר באמת, עוד לפני שנפגשים." },
+  ...FULL_ROUNDS.map(({ intro: _intro, ...r }) => ({ ...r, number: r.number + 1 })),
+];
+export const PILOT_SET = makeSet("v6", "פרק", PILOT_ROUNDS);
+
+/** The set new games use now: the 30-question pilot game while PILOT is on, the 25-question full game after. */
+export const CURRENT_SET = PILOT ? PILOT_SET : FULL_SET;
+export const ROUNDS: Round[] = CURRENT_SET.rounds;
 export const V4_TRIAL_SET: QuestionSet = { ...makeSet("trial4", "פרק", V4_FREE_ROUNDS), trial: true };
 export const V3_TRIAL_SET: QuestionSet = { ...makeSet("trial", "פרק", V3_FREE_ROUNDS), trial: true };
 export const OLD_TRIAL_SET: QuestionSet = { ...makeSet("trial-old", "פרק", OLD_FREE_ROUNDS), trial: true };
 export const getSet = (id: QuestionSet["id"]) =>
-  id === "legacy" ? LEGACY_SET : id === "v2" ? V2_SET : id === "v3" ? V3_SET : id === "v4" ? V4_SET
+  id === "v6" ? PILOT_SET : id === "v5" ? FULL_SET : id === "legacy" ? LEGACY_SET : id === "v2" ? V2_SET : id === "v3" ? V3_SET : id === "v4" ? V4_SET
   : id === "trial5" ? TRIAL_SET : id === "trial4" ? V4_TRIAL_SET : id === "trial" ? V3_TRIAL_SET : id === "trial-old" ? OLD_TRIAL_SET : CURRENT_SET;
 
 export const QUESTIONS: Question[] = CURRENT_SET.questions;

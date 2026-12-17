@@ -75,7 +75,7 @@ export const getAdminStats = createServerFn({ method: "POST" })
 
     const paid = games.filter((g) => g.paid).length;
     // How the full game was opened: a Grow payment, the free access code, or not opened (free 5 questions only).
-    const entry = (g: (typeof games)[number]) => (g.grow_transaction_id ? "שילמו" : g.paid && g.buyer_name === "unconfirmed" ? "שילמו? מחכה לאישור Grow" : g.paid ? "נכנסו עם קוד" : "חינם (5 שאלות)");
+    const entry = (g: (typeof games)[number]) => (g.grow_transaction_id ? "שילמו" : g.paid && g.buyer_name === "unconfirmed" ? "שילמו? מחכה לאישור Grow" : g.paid && g.buyer_name === "pilot" ? "פיילוט (30 שאלות)" : g.paid ? "נכנסו עם קוד" : "חינם (5 שאלות)");
     const now = Date.now();
     const ago = (t: string | null) => (t ? (now - new Date(t).getTime()) / 36e5 : 0);
 

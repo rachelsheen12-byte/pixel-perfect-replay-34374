@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  FULL_SET,
+  PILOT_SET,
   CURRENT_SET,
   LEGACY_SET,
   V2_SET,
@@ -56,13 +58,18 @@ describe("30-question games (v2)", () => {
 
 describe("current 25-question game (v5)", () => {
   it("has 25 questions in 5 chapters", () => {
-    expect(QUESTIONS.length).toBe(25);
-    expect(ROUNDS.length).toBe(5);
-    expect(new Set(QUESTIONS.map((q) => q.id)).size).toBe(25);
+    expect(FULL_SET.total).toBe(25);
+    expect(FULL_SET.rounds.length).toBe(5);
+    expect(new Set(FULL_SET.questions.map((q) => q.id)).size).toBe(25);
   });
   it("repeats none of the free questions", () => {
     const free = new Set(TRIAL_SET.questions.map((q) => q.id));
-    expect(QUESTIONS.some((q) => free.has(q.id))).toBe(false);
+    expect(FULL_SET.questions.some((q) => free.has(q.id))).toBe(false);
+  });
+  it("pilot game is all 30 questions in one go", () => {
+    expect(PILOT_SET.total).toBe(30);
+    expect(new Set(PILOT_SET.questions.map((q) => q.id)).size).toBe(30);
+    expect(PILOT_SET.trial).toBeFalsy();
   });
   it("asks nothing sensitive (sex life, drugs, alcohol, income)", () => {
     for (const s of [QUESTIONS, TRIAL_SET.questions]) expect(s.some((q) => [3, 9, 19, 20].includes(q.id))).toBe(false);

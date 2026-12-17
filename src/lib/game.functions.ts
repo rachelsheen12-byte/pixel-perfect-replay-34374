@@ -26,7 +26,7 @@ function ipTag(): string | null {
  * Old games keep a plain answer array (38-question set); later games store { v, answers, shareHealth }:
  * v 2 is the 30-question set, v 3 the current 25-question set.
  */
-type Stored = number[] | { v: 2 | 3 | 4 | 5; answers: Answer[]; shareHealth: boolean; top?: number[] } | null;
+type Stored = number[] | { v: 2 | 3 | 4 | 5 | 6; answers: Answer[]; shareHealth: boolean; top?: number[] } | null;
 
 const vOf = (x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? (x as { v?: number }).v : undefined);
 
@@ -36,7 +36,9 @@ function versionOf(...stored: unknown[]) {
   if (stored.some((x) => vOf(x) === 2)) return "v2" as const;
   if (stored.some((x) => vOf(x) === 3)) return "v3" as const;
   if (stored.some((x) => vOf(x) === 4)) return "v4" as const;
-  return "v5" as const;
+  if (stored.some((x) => vOf(x) === 5)) return "v5" as const;
+  if (stored.some((x) => vOf(x) === 6)) return "v6" as const;
+  return CURRENT_SET.id as "v5" | "v6";
 }
 
 /** The free-stage set: answers stored as v 2 were given on the first placeholder questions. */
@@ -47,7 +49,7 @@ function trialVersionOf(...stored: unknown[]) {
   return "trial5" as const;
 }
 
-const STORE_V = { legacy: 3, v2: 2, v3: 3, v4: 4, v5: 5, trial: 3, "trial-old": 2, trial4: 4, trial5: 5 } as const;
+const STORE_V = { legacy: 3, v2: 2, v3: 3, v4: 4, v5: 5, v6: 6, trial: 3, "trial-old": 2, trial4: 4, trial5: 5 } as const;
 
 /** The encrypted copy of a player's answers (see src/lib/e2e.ts); the server cannot read it. */
 const encOf = (x: unknown) =>
@@ -92,8 +94,11 @@ export const createGame = createServerFn({ method: "POST" })
     const token_a = rid(24);
     const token_b = rid(24);
     const carried = data.from ? await carriedAnswers(data.from.gameId, data.from.token) : {};
+    const { PILOT } = await import("@/lib/pilot");
+    // Pilot: no free stage; every game opens straight into the one 30-question game (marked "pilot", never a payment).
+    const open = PILOT ? { paid: true, paid_at: new Date().toISOString(), buyer_name: "pilot" } : { paid: false };
     const { error } = await supabaseAdmin.from("games").insert({
-      id, name_a: data.nameA, name_b: data.nameB, token_a, token_b, paid: false, ...carried,
+      id, name_a: data.nameA, name_b: data.nameB, token_a, token_b, ...open, ...carried,
     });
     if (error) {
       console.error("[createGame] Supabase insert failed:", error);
@@ -104,6 +109,7 @@ export const createGame = createServerFn({ method: "POST" })
       // Before 0008_owner_tests.sql is run the column is missing and this does nothing; the game is still created.
       if (passwordOk(data.owner) === "ok") await supabaseAdmin.from("games").update({ owner_test: true } as never).eq("id", id);
     }
+    if (PILOT) await markCarriedDone(id);
     return { id, tokenA: token_a, tokenB: token_b };
   });
 
@@ -127,7 +133,7 @@ async function carriedAnswers(gameId: string, token: string) {
   const now = new Date().toISOString();
   return {
     ...(vOf(trial) === 5 && (isA ? g.trial_a_at : g.trial_b_at) ? { trial_answers_a: trial, trial_a_at: now } : {}),
-    ...(vOf(full) === 5 && fullDone ? { answers_a: full } : {}),
+    ...(vOf(full) === STORE_V[CURRENT_SET.id as "v5" | "v6"] && fullDone ? { answers_a: full } : {}),
   };
 }
 
