@@ -72,7 +72,8 @@ describe("current 25-question game (v5)", () => {
     expect(PILOT_SET.trial).toBeFalsy();
   });
   it("asks nothing sensitive (sex life, drugs, alcohol, income)", () => {
-    for (const s of [QUESTIONS, TRIAL_SET.questions]) expect(s.some((q) => [3, 9, 19, 20].includes(q.id))).toBe(false);
+    for (const s of [FULL_SET.questions, TRIAL_SET.questions]) expect(s.some((q) => [3, 9, 19, 20].includes(q.id))).toBe(false);
+    expect(FULL_SET.questions.every((q) => q.id >= 61 && q.id <= 85)).toBe(true);
   });
   it("asks nothing about religion, politics or health", () => {
     for (const s of [QUESTIONS, TRIAL_SET.questions]) expect(s.some((q) => [24, 25, 26, 27].includes(q.id))).toBe(false);

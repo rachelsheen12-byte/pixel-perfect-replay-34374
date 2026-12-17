@@ -247,6 +247,70 @@ export const FULL_ROUNDS: Round[] = [
   },
 ];
 
+/**
+ * The current full game (v7): 25 questions built to be engaging and psychologically meaningful: real-life scenarios
+ * about communication, conflict, values, personality and the future. None repeat the five free questions, and none
+ * is sensitive (no religion, politics, health, sex life, drugs, alcohol or income). Ids 61-85.
+ */
+export const NEW_FULL_ROUNDS: Round[] = [
+  {
+    number: 1,
+    title: "איך אנחנו אוהבים",
+    intro: "אין תשובות נכונות או לא נכונות. ענו בכנות, כמו שאתם באמת, לא כמו שהייתם רוצים להיות. ככה ההתאמה תהיה אמיתית.",
+    questions: [
+      q(61, "בן או בת הזוג שכחו משהו שהיה חשוב לך. מה הכי סביר שתעשה?", "כשמשהו מפריע", ["אגיד מיד מה הרגשתי", "אחכה שאירגע, ואז אדבר על זה", "ארמוז ואקווה שיבינו לבד", "אשחרר, זה לא שווה ויכוח"]),
+      q(62, "ויכוח לא נגמר עד הערב. איך הולכים לישון?", "ויכוח שלא נגמר", ["לא הולכים לישון לפני שמשלימים", "מסכמים שנמשיך מחר, ונרדמים בשקט", "כל אחד צריך את הזמן שלו, גם יום או יומיים", "תלוי על מה הוויכוח"], { values: [0, 1, 2, 1] }),
+      q(63, "עבר עליך יום ארוך ומתיש. מה הכי ימיס אותך?", "מה ממיס אותך", ["מילים חמות ומחמאה", "שיעשו משהו בשבילי בלי שביקשתי", "ערב שכולו רק שנינו", "חיבוק ארוך", "הפתעה קטנה"], { nominal: true }),
+      q(64, "כמה מהיום שלך אתה אוהב לשתף?", "שיתוף ביומיום", ["הכול, אני מספר כל פרט", "את העיקר", "מעט, הרבה נשאר אצלי"]),
+      q(65, "ערב פנוי באמצע השבוע. איך היית רוצה לבלות אותו?", "ערב פנוי", ["רק שנינו, ביחד", "ביחד באותו בית, כל אחד בעניינים שלו", "קצת זמן לבד, לעצמי", "עם חברים"], { values: [0, 1, 2, 1.5] }),
+    ],
+  },
+  {
+    number: 2,
+    title: "המצפן הפנימי",
+    questions: [
+      q(66, "מה הכי חשוב לך בחיים בתקופה הזו?", "מה הכי חשוב עכשיו", ["משפחה וזוגיות", "קריירה והתפתחות", "חופש והרפתקאות", "יציבות וביטחון", "חברים וקהילה"], { nominal: true }),
+      q(67, "המלצר טעה בחשבון לטובתך ב־100 ₪. מה תעשה?", "טעות בחשבון", ["אגיד לו מיד", "תלוי באווירה ובמקום", "אשתוק, זו הטעות שלו"], { critical: true }),
+      q(68, "חבר טוב מבקש שתחפה עליו בשקר קטן. מה תעשה?", "לחפות על חבר", ["אסרב, כנות מעל הכול", "תלוי כמה זה חמור", "אעזור, חברים זה חברים"]),
+      q(69, "מה מושך אותך יותר בחיים?", "ביטחון או הרפתקה", ["ביטחון ויציבות", "בעיקר ביטחון, עם קצת הרפתקה", "בעיקר הרפתקה, עם קצת ביטחון", "הרפתקה וחופש"]),
+      q(70, "מה הגישה שלך לכסף?", "גישה לכסף", ["לחסוך ולתכנן קדימה", "איזון בין חיסכון להנאה", "ליהנות מהכסף עכשיו", "משתנה"], { values: [0, 1, 2, 1] }),
+    ],
+  },
+  {
+    number: 3,
+    title: "מי אני באמת",
+    questions: [
+      q(71, "איך החברים הכי טובים שלך היו מתארים אותך במילה אחת?", "במילה אחת", ["מצחיק", "אחראי", "רגיש", "הרפתקן", "רגוע ויציב"], { nominal: true }),
+      q(72, "אחרי שבוע עמוס, מה הכי ממלא אותך?", "איך נטענים", ["לצאת ולהיות עם אנשים", "שילוב של שניהם", "זמן שקט לבד או בבית"]),
+      q(73, "התוכנית לסוף השבוע התבטלה ברגע האחרון. מה אתה מרגיש?", "שינויים של הרגע האחרון", ["שמח, הזדמנות לספונטניות", "מתבאס רגע, ואז זורם", "מתבאס, אני אוהב שהכול סגור"]),
+      q(74, "כשאתה טועה, כמה קל לך להגיד 'סליחה, טעיתי'?", "להגיד סליחה", ["קל מאוד", "קל, אחרי שאני נרגע", "קשה לי, אבל אני מראה את זה במעשים", "קשה לי מאוד"], { critical: true }),
+      q(75, "מה הכי מוציא אותך משלוותך?", "מה מוציא משלווה", ["איחורים", "חוסר כנות", "בלגן וחוסר סדר", "כשלא מקשיבים לי", "חוסר תשומת לב"], { nominal: true }),
+    ],
+  },
+  {
+    number: 4,
+    title: "החיים ביחד",
+    questions: [
+      q(76, "בוקר של שבת. מתי אתה קם?", "בוקר של שבת", ["לפני 8", "בין 8 ל־10", "אחרי 10", "תלוי בשבוע"], { values: [0, 1, 2, 1] }),
+      q(77, "כמה סדר וניקיון חשובים לך בבית?", "סדר וניקיון", ["חשובים מאוד", "חשובים, אבל בלי להגזים", "לא מפריע לי קצת בלגן", "לא חשוב לי בכלל"]),
+      q(78, "בבית משותף, איך היית רוצה לחלק את המטלות?", "חלוקת מטלות", ["שווה בשווה", "כל אחד לפי מה שהוא אוהב", "לפי מי שיש לו יותר זמן", "עוד לא חשבתי על זה"], { nominal: true }),
+      q(79, "כמה ספורט ותנועה יש בשבוע שלך?", "ספורט", ["כמעט כל יום", "3–4 פעמים בשבוע", "פעם או פעמיים בשבוע", "לעיתים רחוקות"]),
+      q(80, "איך נראה הבילוי המושלם בעיניך?", "סגנון בילוי", ["מסיבה או הופעה", "מסעדה טובה או בית קפה", "טבע וטיולים", "ערב רגוע בבית"], { nominal: true }),
+    ],
+  },
+  {
+    number: 5,
+    title: "חלומות ועתיד",
+    questions: [
+      q(81, "האם יש לך ילדים?", "ילדים קיימים", ["אין לי ילדים", "כן, ילד אחד", "כן, שני ילדים", "כן, שלושה ילדים או יותר"]),
+      q(82, "איפה היית רוצה לגור בעוד כמה שנים?", "איפה לגור", ["בעיר גדולה", "ביישוב שקט", "קרוב למשפחה", "בחו״ל", "לא משנה לי"], { nominal: true }),
+      q(83, "קיבלת הצעת עבודה מעולה בעיר רחוקה. מה תעשה אם יש לך זוגיות?", "זוגיות או הזדמנות", ["אוותר, הזוגיות קודמת", "נחליט על זה ביחד", "אנסה לשלב, אולי קשר מרחוק", "אקח את ההצעה, הזדמנות כזו לא חוזרת"], { critical: true }),
+      q(84, "מה החלום הכי גדול שלך לחמש השנים הקרובות?", "החלום הגדול", ["משפחה ובית", "קריירה או עסק משלי", "לטייל בעולם", "שקט ואיזון", "ללמוד ולהתפתח"], { nominal: true }),
+      q(85, "בעוד 20 שנה, מה היית רוצה שיגידו על הזוגיות שלך?", "הזוגיות בעוד 20 שנה", ["שהיינו החברים הכי טובים", "שתמיד צחקנו ביחד", "שבנינו משפחה חמה", "שהגשמנו חלומות ביחד", "שתמכנו זה בזה בכל מצב"], { nominal: true }),
+    ],
+  },
+];
+
 /** The 38-question set; kept so games started or finished on it still open correctly. */
 export const LEGACY_ROUNDS: Round[] = [
   {
@@ -342,7 +406,7 @@ export const LEGACY_ROUNDS: Round[] = [
 ];
 
 export type QuestionSet = {
-  id: "v6" | "v5" | "v4" | "v3" | "v2" | "legacy" | "trial5" | "trial4" | "trial" | "trial-old";
+  id: "v8" | "v7" | "v6" | "v5" | "v4" | "v3" | "v2" | "legacy" | "trial5" | "trial4" | "trial" | "trial-old";
   unit: string;
   rounds: Round[];
   questions: Question[];
@@ -357,7 +421,10 @@ const makeSet = (id: QuestionSet["id"], unit: string, rounds: Round[]): Question
 };
 
 /** The paid full game (v5): 25 questions, used once the free stage is back. */
-export const FULL_SET = makeSet("v5", "פרק", FULL_ROUNDS);
+/** The v5 full game (kept so games started on it still open). */
+export const V5_SET = makeSet("v5", "פרק", FULL_ROUNDS);
+/** The paid full game now (v7): 25 questions, used once the free stage is back. */
+export const FULL_SET = makeSet("v7", "פרק", NEW_FULL_ROUNDS);
 export const V4_SET = makeSet("v4", "פרק", V4_ROUNDS);
 export const V3_SET = makeSet("v3", "פרק", V3_ROUNDS);
 export const V2_SET = makeSet("v2", "פרק", V2_ROUNDS);
@@ -427,11 +494,14 @@ export const TRIAL_SET: QuestionSet = { ...makeSet("trial5", "פרק", FREE_ROUN
  * The pilot game (v6): no free stage, one game of 30 questions: the five free questions as the first chapter,
  * then the 25 of the full game. Why: during the free pilot the owner wanted all questions in one go.
  */
-const PILOT_ROUNDS: Round[] = [
+const pilotRounds = (full: Round[]): Round[] => [
   { ...FREE_ROUNDS[0]!, title: "מה הכי משנה", intro: "בחרו את התשובה שהכי מתארת אתכם. אין תשובות נכונות או לא נכונות. המטרה היא להכיר באמת, עוד לפני שנפגשים." },
-  ...FULL_ROUNDS.map(({ intro: _intro, ...r }) => ({ ...r, number: r.number + 1 })),
+  ...full.map(({ intro: _intro, ...r }) => ({ ...r, number: r.number + 1 })),
 ];
-export const PILOT_SET = makeSet("v6", "פרק", PILOT_ROUNDS);
+/** The v6 pilot game (kept so games started on it still open). */
+export const V6_SET = makeSet("v6", "פרק", pilotRounds(FULL_ROUNDS));
+/** The pilot game now (v8): the five free questions, then the 25 of v7. */
+export const PILOT_SET = makeSet("v8", "פרק", pilotRounds(NEW_FULL_ROUNDS));
 
 /** The set new games use now: the 30-question pilot game while PILOT is on, the 25-question full game after. */
 export const CURRENT_SET = PILOT ? PILOT_SET : FULL_SET;
@@ -440,7 +510,7 @@ export const V4_TRIAL_SET: QuestionSet = { ...makeSet("trial4", "פרק", V4_FRE
 export const V3_TRIAL_SET: QuestionSet = { ...makeSet("trial", "פרק", V3_FREE_ROUNDS), trial: true };
 export const OLD_TRIAL_SET: QuestionSet = { ...makeSet("trial-old", "פרק", OLD_FREE_ROUNDS), trial: true };
 export const getSet = (id: QuestionSet["id"]) =>
-  id === "v6" ? PILOT_SET : id === "v5" ? FULL_SET : id === "legacy" ? LEGACY_SET : id === "v2" ? V2_SET : id === "v3" ? V3_SET : id === "v4" ? V4_SET
+  id === "v8" ? PILOT_SET : id === "v7" ? FULL_SET : id === "v6" ? V6_SET : id === "v5" ? V5_SET : id === "legacy" ? LEGACY_SET : id === "v2" ? V2_SET : id === "v3" ? V3_SET : id === "v4" ? V4_SET
   : id === "trial5" ? TRIAL_SET : id === "trial4" ? V4_TRIAL_SET : id === "trial" ? V3_TRIAL_SET : id === "trial-old" ? OLD_TRIAL_SET : CURRENT_SET;
 
 export const QUESTIONS: Question[] = CURRENT_SET.questions;

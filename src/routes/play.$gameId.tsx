@@ -640,7 +640,7 @@ function Questionnaire({ gameId, token, state, set, onDone }: { gameId: string; 
   // review
   const missing = answers.findIndex((a) => a === null);
   const hasPrivate = QUESTIONS.some((qq, i) => qq.private && isUsable(qq, answers[i]));
-  const needTop = (set.id === "v2" || set.id === "v3" || set.id === "v4" || set.id === "v5" || set.id === "v6") && !set.trial;
+  const needTop = ["v2", "v3", "v4", "v5", "v6", "v7", "v8"].includes(set.id) && !set.trial;
   const topChoices = QUESTIONS.filter((qq) => !qq.private);
   return (
     <Shell>
